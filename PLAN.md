@@ -49,6 +49,7 @@ P/Invoke only (no reflection-based COM). Publish must be free of trim/AOT warnin
 | 10 | Drop files from Explorer onto a dock: inserted at the drop slot, then the item editor opens | Implemented; awaiting user verification |
 | 11 | Locator arrow: "Find" button per dock on the Docks page; arrow stays over the dock being edited in settings (`DockMarker`) | Implemented, debug build 0 warnings; awaiting user verification, AOT publish not yet run |
 | 12 | Item kinds (Program / File / Link) and standalone shortcuts: dropped `.lnk`/`.url` are read into a self-contained item; manual "Convert" for existing ones | Implemented, debug build 0 warnings; resolver and icons checked against real Start-menu shortcuts; AOT publish: 0 warnings; interactive drop of a `.lnk` on the AOT exe not yet verified |
+| 13 | Icon picker: "Pick…" next to the icon path (and automatically after browsing a multi-icon `.exe`/`.dll`/`.icl`) opens a grid of all icons in the file; stores `file,index` | Done: debug build and AOT publish 0 warnings; verified by the user on the AOT exe |
 
 ## Verification
 
