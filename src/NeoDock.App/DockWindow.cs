@@ -44,6 +44,12 @@ public sealed class DockWindow : Window
     private double? _cursorAlong;
     private PixelRect _windowRect;
     private PixelRect _triggerRect;
+    private PixelRect _barRect;
+    private double _scaleFactor = 1;
+    private DockMarker? _marker;
+    private bool _marked;
+    private bool _flashing;
+    private readonly DispatcherTimer _flashTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private int _lastReservedThickness = -1;
     private NeoDock.Core.Platform.Rect? _reserved;
     private bool BelowMode => _config.AutoHide != AutoHideMode.Never;
@@ -108,10 +114,19 @@ public sealed class DockWindow : Window
             _cursorAlong = null;
             StartMagnify();
         };
+        _flashTimer.Tick += (_, _) =>
+        {
+            _flashTimer.Stop();
+            _flashing = false;
+            UpdateMarker();
+        };
         Closed += (_, _) =>
         {
             _pollTimer.Stop();
             _hideTimer.Stop();
+            _flashTimer.Stop();
+            _marker?.Close();
+            _marker = null;
             if (TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != 0) _reserver.Release(hwnd);
         };
         // Reserving screen space with a transient size (first layout passes report bogus
@@ -284,12 +299,52 @@ public sealed class DockWindow : Window
 
     public void ShowSettings() => _manager.ShowSettings(_config);
 
+    private bool MarkerVisible => _marked || _flashing;
+
+    /// <summary>Keeps the locator arrow on while the dock's settings are open.</summary>
+    public void SetMarked(bool marked)
+    {
+        if (_marked == marked) return;
+        _marked = marked;
+        UpdateMarker();
+    }
+
+    /// <summary>Shows the locator arrow for a few seconds (the "Find" button).</summary>
+    public void Flash()
+    {
+        _flashing = true;
+        _flashTimer.Stop();
+        _flashTimer.Start();
+        UpdateMarker();
+    }
+
+    private void UpdateMarker()
+    {
+        if (MarkerVisible)
+        {
+            // A dock hidden beneath other windows has to come up to be seen.
+            if (BelowMode && !_raised)
+            {
+                _raised = true;
+                ApplyLayer();
+            }
+
+            _marker ??= new DockMarker();
+            _marker.Point(_barRect, _config.Edge, _scaleFactor);
+            _marker.ShowMarker();
+        }
+        else
+        {
+            _marker?.HideMarker();
+        }
+    }
+
     /// <summary>Applies the (already mutated) config to the live window and persists it.</summary>
     public void ApplyConfig()
     {
         if (TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != 0) _reserver.Release(hwnd);
         _lastReservedThickness = -1;
-        _raised = false;
+        _raised = MarkerVisible && BelowMode;
         _hideTimer.Stop();
         Topmost = !BelowMode;
         Rebuild();
@@ -316,17 +371,19 @@ public sealed class DockWindow : Window
         if (w == 0 || h == 0) return;
 
         var t = Math.Clamp(_config.AlignmentPercent, 0, 100) / 100.0;
+        // Three quarters of the transparent along-edge padding may hang off the screen at 0% / 100%.
+        var alongPx = (int)Math.Round(AlongRoom * 0.75 * scale);
         int x, y;
         if (Horizontal)
         {
             x = (int)(area.X + t * area.Width - w / 2.0);
-            x = Math.Clamp(x, area.X, Math.Max(area.X, area.Right - w));
+            x = Math.Clamp(x, area.X - alongPx, Math.Max(area.X - alongPx, area.Right - w + alongPx));
             y = _config.Edge == Edge.Top ? area.Y : area.Bottom - h;
         }
         else
         {
             y = (int)(area.Y + t * area.Height - h / 2.0);
-            y = Math.Clamp(y, area.Y, Math.Max(area.Y, area.Bottom - h));
+            y = Math.Clamp(y, area.Y - alongPx, Math.Max(area.Y - alongPx, area.Bottom - h + alongPx));
             x = _config.Edge == Edge.Left ? area.X : area.Right - w;
         }
 
@@ -374,6 +431,10 @@ public sealed class DockWindow : Window
             Edge.Top => new PixelRect(bx, monitor.Y, bw, EdgeTriggerPx),
             _ => new PixelRect(bx, monitor.Bottom - EdgeTriggerPx, bw, EdgeTriggerPx),
         };
+
+        _barRect = new PixelRect(bx, by, bw, bh);
+        _scaleFactor = scale;
+        if (MarkerVisible) _marker?.Point(_barRect, _config.Edge, scale);
 
         var target = new PixelPoint(x, y);
         if (TryGetPlatformHandle()?.Handle is { } handle && handle != 0)
@@ -426,7 +487,7 @@ public sealed class DockWindow : Window
         }
 
         // Stay up while the pointer is over the dock, a menu is open or an item is being dragged.
-        if (_windowRect.Contains(at) || _triggerRect.Contains(at) || _pressed || _dragOver || _activeMenu is { IsOpen: true })
+        if (_windowRect.Contains(at) || _triggerRect.Contains(at) || _pressed || _dragOver || MarkerVisible || _activeMenu is { IsOpen: true })
             _hideTimer.Stop();
         else if (!_hideTimer.IsEnabled)
             _hideTimer.Start();

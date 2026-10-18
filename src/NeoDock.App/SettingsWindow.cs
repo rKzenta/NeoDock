@@ -14,7 +14,7 @@ namespace NeoDock.App;
 public sealed class SettingsWindow : Window
 {
     /// <summary>One level of the navigation stack. <paramref name="Valid"/> turns false once the model object is gone.</summary>
-    internal sealed record Page(Func<string> Title, Func<Control> Build, Func<bool> Valid);
+    internal sealed record Page(Func<string> Title, Func<Control> Build, Func<bool> Valid, DockConfig? Dock = null);
 
     private static readonly IBrush LinkBrush = new SolidColorBrush(Color.Parse("#4DA3FF"));
 
@@ -51,6 +51,7 @@ public sealed class SettingsWindow : Window
     private void Render()
     {
         RebuildCrumbs();
+        Manager.MarkDock(_stack[^1].Dock);
         _body.Content = new Border { Padding = new Thickness(16, 6, 16, 16), Child = _stack[^1].Build() };
     }
 

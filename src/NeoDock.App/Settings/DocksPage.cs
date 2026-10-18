@@ -24,6 +24,7 @@ internal static class DocksPage
             var screen = ScreenResolver.Resolve(screens, dock);
             var monitor = screen == null ? "" : $" · monitor {screens.ToList().IndexOf(screen) + 1}";
 
+            var find = SettingsControls.Button("Find", () => manager.FlashDock(dock));
             var open = SettingsControls.Button("Open", () => w.Push(DockPage.Create(w, dock)));
             var remove = new Button { Content = "Remove" };
             var armed = false;
@@ -56,7 +57,7 @@ internal static class DocksPage
                 },
             };
             var row = new DockPanel { LastChildFill = true };
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { open, remove } };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { find, open, remove } };
             DockPanel.SetDock(buttons, Avalonia.Controls.Dock.Right);
             row.Children.Add(buttons);
             row.Children.Add(info);

@@ -12,7 +12,7 @@ internal static class ItemsPage
     private const int ListIconSize = 24;
 
     public static SettingsWindow.Page Create(SettingsWindow w, DockConfig dock) =>
-        new(() => "Items", () => Build(w, dock), () => w.Manager.Config.Docks.Contains(dock));
+        new(() => "Items", () => Build(w, dock), () => w.Manager.Config.Docks.Contains(dock), dock);
 
     private static Control Build(SettingsWindow w, DockConfig dock)
     {

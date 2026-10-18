@@ -37,7 +37,8 @@ public static class NativeWindow
 
     private const int GWL_EXSTYLE = -20;
     private const int GWLP_HWNDPARENT = -8;
-    private const nint WS_EX_TOPMOST = 0x8, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TOOLWINDOW = 0x80;
+    private const nint WS_EX_TOPMOST = 0x8, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TOOLWINDOW = 0x80,
+        WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000;
 
     public static bool IsTopmost(nint hwnd) => (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
 
@@ -52,6 +53,14 @@ public static class NativeWindow
         SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE,
             GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+    }
+
+    /// <summary>A purely visual overlay: never activated, no taskbar button, and the mouse passes through it.</summary>
+    public static void MakeOverlayWindow(nint hwnd)
+    {
+        SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE,
+            GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_LAYERED);
     }
 
     /// <summary>

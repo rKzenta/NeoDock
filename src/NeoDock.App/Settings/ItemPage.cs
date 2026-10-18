@@ -12,7 +12,7 @@ internal static class ItemPage
     public static SettingsWindow.Page Create(SettingsWindow w, DockConfig dock, DockItem item) =>
         new(() => string.IsNullOrWhiteSpace(item.Label) ? "New item" : item.Label,
             () => Build(w, dock, item),
-            () => w.Manager.Config.Docks.Contains(dock) && dock.Items.Contains(item));
+            () => w.Manager.Config.Docks.Contains(dock) && dock.Items.Contains(item), dock);
 
     private static string? Nullable(string v) => string.IsNullOrWhiteSpace(v) ? null : v;
 

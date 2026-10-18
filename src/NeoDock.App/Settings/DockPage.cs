@@ -9,7 +9,7 @@ namespace NeoDock.App.Settings;
 internal static class DockPage
 {
     public static SettingsWindow.Page Create(SettingsWindow w, DockConfig dock) =>
-        new(() => dock.Name, () => Build(w, dock), () => w.Manager.Config.Docks.Contains(dock));
+        new(() => dock.Name, () => Build(w, dock), () => w.Manager.Config.Docks.Contains(dock), dock);
 
     private static Control Build(SettingsWindow w, DockConfig dock)
     {

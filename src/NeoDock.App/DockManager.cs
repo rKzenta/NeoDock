@@ -84,6 +84,15 @@ public sealed class DockManager
     /// <summary>A setting or item of <paramref name="dock"/> was changed in the settings window: apply live and persist.</summary>
     public void DockChanged(DockConfig dock) => _windows.FirstOrDefault(w => w.Config == dock)?.ApplyConfig();
 
+    /// <summary>Shows the locator arrow on <paramref name="dock"/> only (null = none).</summary>
+    public void MarkDock(DockConfig? dock)
+    {
+        foreach (var w in _windows) w.SetMarked(w.Config == dock);
+    }
+
+    /// <summary>Briefly shows the locator arrow on <paramref name="dock"/>.</summary>
+    public void FlashDock(DockConfig dock) => _windows.FirstOrDefault(w => w.Config == dock)?.Flash();
+
     /// <summary>Items were changed outside the settings window (dock menu, drag, drop): bring open pages up to date.</summary>
     public void NotifyEdited(DockConfig dock) => _settings?.Refresh();
 
@@ -93,7 +102,11 @@ public sealed class DockManager
         if (_settings == null)
         {
             _settings = new SettingsWindow(this);
-            _settings.Closed += (_, _) => _settings = null;
+            _settings.Closed += (_, _) =>
+            {
+                _settings = null;
+                MarkDock(null);
+            };
             _settings.Show();
         }
         else
