@@ -5,28 +5,37 @@ using NeoDock.Core.Platform;
 namespace NeoDock.Platform.Windows;
 
 /// <summary>
-/// Launches a dock item's target via the shell. Works uniformly for .exe, .lnk, and .url
-/// targets because UseShellExecute defers resolution (shortcut following, URL protocol
-/// handling, file association) to the shell — no IShellLink/COM interop required.
+/// Launches a dock item through the shell. UseShellExecute defers resolution (file association,
+/// URL protocol handling, folders, <c>shell:</c> names) to the shell; only programs get arguments,
+/// a working directory and the elevation verb.
 /// </summary>
 public sealed class ShellLauncher : ILauncher
 {
     public void Launch(DockItem item)
     {
+        // Winstep stores some paths wrapped in quotes; raw shortcut targets may use %VARS%.
         var startInfo = new ProcessStartInfo
         {
-            FileName = item.Path.Trim('"'),
+            FileName = Environment.ExpandEnvironmentVariables(item.Path.Trim('"')),
             UseShellExecute = true,
         };
 
-        if (!string.IsNullOrEmpty(item.Arguments))
+        if (item.Kind == DockItemKind.Program)
         {
-            startInfo.Arguments = item.Arguments;
-        }
+            if (!string.IsNullOrEmpty(item.Arguments))
+            {
+                startInfo.Arguments = item.Arguments;
+            }
 
-        if (!string.IsNullOrEmpty(item.WorkingDirectory))
-        {
-            startInfo.WorkingDirectory = item.WorkingDirectory;
+            if (!string.IsNullOrEmpty(item.WorkingDirectory))
+            {
+                startInfo.WorkingDirectory = Environment.ExpandEnvironmentVariables(item.WorkingDirectory);
+            }
+
+            if (item.RunAsAdmin)
+            {
+                startInfo.Verb = "runas";
+            }
         }
 
         Process.Start(startInfo);

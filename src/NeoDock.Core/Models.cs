@@ -22,10 +22,24 @@ public enum ActivationFx
     Bounce,
 }
 
+/// <summary>What a dock item opens. <see cref="Program"/> is 0 so items saved before kinds existed keep launching as before.</summary>
+public enum DockItemKind
+{
+    /// <summary>An executable started with arguments and a working directory.</summary>
+    Program,
+    /// <summary>A file or folder opened by the shell with its default program.</summary>
+    File,
+    /// <summary>A URL opened by the registered protocol handler.</summary>
+    Link,
+}
+
 public sealed class DockItem
 {
+    public DockItemKind Kind { get; set; }
     public string Label { get; set; } = string.Empty;
+    /// <summary>Program path, file/folder path (or <c>shell:</c> name) or URL, depending on <see cref="Kind"/>.</summary>
     public string Path { get; set; } = string.Empty;
+    public bool RunAsAdmin { get; set; }
     public string? IconPath { get; set; }
     public string? WorkingDirectory { get; set; }
     public string? Arguments { get; set; }

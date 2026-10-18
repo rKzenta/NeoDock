@@ -1,6 +1,6 @@
 namespace NeoDock.Core.Platform;
 
-/// <summary>Launches a dock item's target (.exe, .lnk, .url, or any shell-associated file).</summary>
+/// <summary>Launches a dock item's target: a program, a file or folder, or a link.</summary>
 public interface ILauncher
 {
     void Launch(DockItem item);
