@@ -5,9 +5,11 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using NeoDock.Core;
 using NeoDock.Core.Platform;
+using ILauncher = NeoDock.Core.Platform.ILauncher;
 
 namespace NeoDock.App;
 
@@ -20,9 +22,8 @@ public sealed class DockWindow : Window
     private const double BarPadding = 6;
 
     private readonly DockConfig _config;
-    private readonly IIconProvider _icons;
+    private readonly DockManager _manager;
     private readonly ILauncher _launcher;
-    private readonly Action _save;
     private readonly IScreenReserver _reserver;
     private readonly DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DispatcherTimer _pollTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
@@ -34,6 +35,11 @@ public sealed class DockWindow : Window
     private const int EdgeTriggerPx = 3;
     private bool _raised;
     private bool _pressed;
+    private ContextMenu? _activeMenu;
+    private ItemView? _dragView;
+    private int _dragTo;
+    private int _dropSlot = -1;
+    private bool _dragOver;
     private long? _edgeSince;
     private double? _cursorAlong;
     private PixelRect _windowRect;
@@ -45,21 +51,19 @@ public sealed class DockWindow : Window
     // Transparent space on the side facing away from the edge for magnification growth and Bounce travel.
     private double Room => _config.IconSize * (Magnification - 1)
         + (_config.ActivationFx == ActivationFx.Bounce ? _config.IconSize * 0.6 : 0);
-    // Neighbours shift sideways by half the hovered icon's growth; the bar's ends must have room to move.
-    private double AlongRoom => _config.IconSize * (Magnification - 1) / 2;
+    // The end icons overhang the bar by half their growth, or by half a slot while a drop gap is open.
+    private double AlongRoom => Math.Max(_config.IconSize * (Magnification - 1) / 2, SlotStep / 2);
     private readonly StackPanel _panel = new();
     private readonly Border _bar = new();
     private readonly Border _wrapper = new();
     private readonly List<ItemView> _views = [];
 
-    public DockWindow(DockConfig config, IIconProvider icons, ILauncher launcher,
-        IScreenReserver reserver, Action save)
+    public DockWindow(DockConfig config, DockManager manager, ILauncher launcher, IScreenReserver reserver)
     {
         _reserver = reserver;
         _config = config;
-        _icons = icons;
+        _manager = manager;
         _launcher = launcher;
-        _save = save;
 
         Title = config.Name;
         WindowDecorations = WindowDecorations.None;
@@ -75,7 +79,11 @@ public sealed class DockWindow : Window
         _bar.CornerRadius = new CornerRadius(10);
         _bar.Padding = new Thickness(BarPadding);
         _bar.Child = _panel;
-        _bar.ContextMenu = BuildMenu();
+        _bar.ContextMenu = TrackMenu(BuildMenu());
+        DragDrop.SetAllowDrop(_bar, true);
+        DragDrop.AddDragOverHandler(_bar, OnDragOver);
+        DragDrop.AddDragLeaveHandler(_bar, (_, _) => EndDropPreview());
+        DragDrop.AddDropHandler(_bar, OnDrop);
         _wrapper.Child = _bar;
         Content = _wrapper;
 
@@ -171,16 +179,93 @@ public sealed class DockWindow : Window
             _views.Add(view);
             _panel.Children.Add(view.Control);
         }
+
+        // An empty dock would be invisible; the placeholder keeps it findable and clickable.
+        if (_views.Count == 0) _panel.Children.Add(BuildPlaceholder());
+    }
+
+    private Control BuildPlaceholder()
+    {
+        var size = _config.IconSize;
+        var box = new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size * 0.2),
+            Background = new SolidColorBrush(Color.FromArgb(0x90, 0x20, 0x20, 0x20)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0xC0, 0xE0, 0xE0, 0xE0)),
+            BorderThickness = new Thickness(2),
+            Opacity = Math.Max(_config.IconAlpha, (byte)96) / 255.0,
+            Child = new TextBlock
+            {
+                Text = "+",
+                FontSize = size * 0.6,
+                Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        ToolTip.SetTip(box, "Empty dock — drop files here or click to add");
+        ToolTip.SetPlacement(box, _config.Edge switch
+        {
+            Edge.Bottom => PlacementMode.Top,
+            Edge.Top => PlacementMode.Bottom,
+            Edge.Left => PlacementMode.Right,
+            _ => PlacementMode.Left,
+        });
+        ToolTip.SetShowDelay(box, 0);
+        box.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left && new Avalonia.Rect(box.Bounds.Size).Contains(e.GetPosition(box)))
+                _manager.ShowSettings(_config, null, true);
+        };
+        return box;
     }
 
     private ContextMenu BuildMenu()
     {
-        var settings = new MenuItem { Header = "Settings…" };
-        settings.Click += (_, _) => ShowSettings();
+        var dock = new MenuItem { Header = "Dock settings…" };
+        dock.Click += (_, _) => ShowSettings();
+        var all = new MenuItem { Header = "NeoDock settings…" };
+        all.Click += (_, _) => _manager.ShowSettings();
         var exit = new MenuItem { Header = "Exit NeoDock" };
-        exit.Click += (_, _) => (Application.Current?.ApplicationLifetime as
-            Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown();
-        return new ContextMenu { ItemsSource = new[] { settings, exit } };
+        exit.Click += (_, _) => _manager.Shutdown();
+        return new ContextMenu { ItemsSource = new Control[] { dock, all, new Separator(), exit } };
+    }
+
+    private ContextMenu BuildItemMenu(DockItem item)
+    {
+        var edit = new MenuItem { Header = "Edit item…" };
+        edit.Click += (_, _) => _manager.ShowSettings(_config, item);
+        var remove = new MenuItem { Header = "Remove item" };
+        remove.Click += (_, _) =>
+        {
+            _config.Items.Remove(item);
+            OnItemsEdited();
+        };
+        var dock = new MenuItem { Header = "Dock settings…" };
+        dock.Click += (_, _) => ShowSettings();
+        var exit = new MenuItem { Header = "Exit NeoDock" };
+        exit.Click += (_, _) => _manager.Shutdown();
+        return new ContextMenu { ItemsSource = new Control[] { edit, remove, new Separator(), dock, exit } };
+    }
+
+    /// <summary>Remembers the open menu so the poll can keep the dock raised and dismiss it on outside clicks.</summary>
+    private ContextMenu TrackMenu(ContextMenu menu)
+    {
+        menu.Opened += (_, _) => _activeMenu = menu;
+        menu.Closed += (_, _) =>
+        {
+            if (_activeMenu == menu) _activeMenu = null;
+        };
+        return menu;
+    }
+
+    /// <summary>Items were changed from the dock itself (menu, drag, drop): apply, persist and refresh open settings pages.</summary>
+    private void OnItemsEdited()
+    {
+        ApplyConfig();
+        _manager.NotifyEdited(_config);
     }
 
     /// <summary>Monitors were added/removed or changed resolution: redo the reservation once the layout settles.</summary>
@@ -197,7 +282,7 @@ public sealed class DockWindow : Window
 
     public DockConfig Config => _config;
 
-    public void ShowSettings() => new DockSettingsWindow(_config, ApplyConfig).Show();
+    public void ShowSettings() => _manager.ShowSettings(_config);
 
     /// <summary>Applies the (already mutated) config to the live window and persists it.</summary>
     public void ApplyConfig()
@@ -210,7 +295,7 @@ public sealed class DockWindow : Window
         Rebuild();
         Reposition();
         ApplyLayer();
-        _save();
+        _manager.Save();
     }
 
     /// <summary>Places the window on its configured monitor, edge and alignment.</summary>
@@ -313,7 +398,7 @@ public sealed class DockWindow : Window
         var at = new PixelPoint(cx, cy);
 
         // Avalonia only closes a menu on clicks inside the app; dismiss it on clicks anywhere else.
-        if (_bar.ContextMenu is { IsOpen: true } menu && NeoDock.Platform.Windows.NativeWindow.IsMouseButtonDown()
+        if (_activeMenu is { IsOpen: true } menu && NeoDock.Platform.Windows.NativeWindow.IsMouseButtonDown()
             && !NeoDock.Platform.Windows.NativeWindow.IsOwnWindowAt(cx, cy))
             menu.Close();
 
@@ -341,7 +426,7 @@ public sealed class DockWindow : Window
         }
 
         // Stay up while the pointer is over the dock, a menu is open or an item is being dragged.
-        if (_windowRect.Contains(at) || _triggerRect.Contains(at) || _pressed || _bar.ContextMenu is { IsOpen: true })
+        if (_windowRect.Contains(at) || _triggerRect.Contains(at) || _pressed || _dragOver || _activeMenu is { IsOpen: true })
             _hideTimer.Stop();
         else if (!_hideTimer.IsEnabled)
             _hideTimer.Start();
@@ -370,36 +455,38 @@ public sealed class DockWindow : Window
     private bool StepMagnification(double dt)
     {
         var k = 1 - Math.Exp(-dt / 0.06);
-        var size = _config.IconSize;
         var m = Magnification;
         var half = _config.IconSpacing / 2.0;
         var moving = false;
 
-        var scales = new double[_views.Count];
         for (var i = 0; i < _views.Count; i++)
         {
             // Only the icon under the pointer grows; its slot includes half the gap on each side.
             var b = _views[i].Control.Bounds;
             var start = (Horizontal ? b.X : b.Y) - half;
             var end = (Horizontal ? b.Right : b.Bottom) + half;
-            var target = _cursorAlong is { } c && c >= start && c < end ? m : 1.0;
+            // Nothing grows while an item is being dragged or the pointer is away.
+            var target = _dragView == null && _cursorAlong is { } c && c >= start && c < end ? m : 1.0;
 
             var v = _views[i];
             var diff = target - v.Scale;
             v.Scale = Math.Abs(diff) < 0.002 ? target : v.Scale + diff * k;
             if (v.Scale != target) moving = true;
-            scales[i] = v.Scale;
-        }
 
-        // Spread the extra size symmetrically around the bar centre so neighbours make room.
-        var total = 0.0;
-        foreach (var s in scales) total += (s - 1) * size;
-        var before = 0.0;
-        for (var i = 0; i < _views.Count; i++)
-        {
-            var g = (scales[i] - 1) * size;
-            _views[i].ApplyMagnification(before + g / 2 - total / 2, Horizontal);
-            before += g;
+            // The dragged icon sticks to the pointer; its neighbours slide into the gap.
+            if (v == _dragView)
+            {
+                v.Shift = v.ShiftTarget;
+                moving = true;
+            }
+            else
+            {
+                var sd = v.ShiftTarget - v.Shift;
+                v.Shift = Math.Abs(sd) < 0.3 ? v.ShiftTarget : v.Shift + sd * k;
+                if (v.Shift != v.ShiftTarget) moving = true;
+            }
+
+            v.Apply(Horizontal);
         }
 
         return moving;
@@ -419,52 +506,142 @@ public sealed class DockWindow : Window
         view.Play(_config.ActivationFx, _config.Edge, _config.IconSize);
     }
 
-    /// <summary>Drops an item at the slot under <paramref name="at"/> (panel coordinates).</summary>
-    private void MoveItem(ItemView view, Point at)
+    /// <summary>Distance between the starts of two neighbouring icons along the dock.</summary>
+    private double SlotStep => _config.IconSize + _config.IconSpacing;
+
+    /// <summary>
+    /// Follows a dragged icon: it moves by <paramref name="delta"/> along the dock while the icons it
+    /// passes slide one slot aside, so the gap shows where it will land.
+    /// </summary>
+    private void DragMove(ItemView view, double delta)
     {
         var from = _views.IndexOf(view);
         if (from < 0) return;
 
-        var to = _views.Count - 1;
+        var step = SlotStep;
+        delta = Math.Clamp(delta, -from * step, (_views.Count - 1 - from) * step);
+        var to = Math.Clamp((int)Math.Round(from + delta / step), 0, _views.Count - 1);
+
+        _dragView = view;
+        _dragTo = to;
+        view.ShiftTarget = delta;
+        for (var i = 0; i < _views.Count; i++)
+        {
+            if (i == from) continue;
+            _views[i].ShiftTarget = from < to && i > from && i <= to ? -step
+                : from > to && i >= to && i < from ? step
+                : 0;
+        }
+
+        StartMagnify();
+    }
+
+    /// <summary>Insertion index (0..count) for a pointer position along the dock, by icon midpoints.</summary>
+    private int InsertionSlot(double along)
+    {
         for (var i = 0; i < _views.Count; i++)
         {
             var b = _views[i].Control.Bounds;
-            var end = Horizontal ? b.Right : b.Bottom;
-            if ((Horizontal ? at.X : at.Y) < end) { to = i; break; }
+            var mid = Horizontal ? b.X + b.Width / 2 : b.Y + b.Height / 2;
+            if (along < mid) return i;
         }
 
-        if (to == from) return;
-        var item = _config.Items[from];
-        _config.Items.RemoveAt(from);
-        _config.Items.Insert(to, item);
-        ApplyConfig();
+        return _views.Count;
     }
 
-    private static bool TryLoadImageFile(string? path, out Bitmap? bitmap)
+    private static bool HasFiles(DragEventArgs e) => e.DataTransfer.TryGetFiles() is { } files && files.Any();
+
+    private void OnDragOver(object? sender, DragEventArgs e)
     {
-        bitmap = null;
-        if (string.IsNullOrWhiteSpace(path)) return false;
-        var expanded = Environment.ExpandEnvironmentVariables(path).Trim('"');
-        var ext = System.IO.Path.GetExtension(expanded).ToLowerInvariant();
-        if (ext is not (".png" or ".jpg" or ".jpeg" or ".bmp") || !System.IO.File.Exists(expanded)) return false;
-        try
+        if (!HasFiles(e))
         {
-            bitmap = new Bitmap(expanded);
-            return true;
+            e.DragEffects = DragDropEffects.None;
+            return;
         }
-        catch
-        {
-            return false;
-        }
+
+        e.DragEffects = DragDropEffects.Link;
+        e.Handled = true;
+        _dragOver = true;
+        var p = e.GetPosition(_panel);
+        ShowDropGap(InsertionSlot(Horizontal ? p.X : p.Y));
     }
 
-    private static WriteableBitmap ToAvalonia(IconBitmap icon)
+    /// <summary>Opens a half-slot gap on each side of <paramref name="slot"/> to show where a dropped item will land.</summary>
+    private void ShowDropGap(int slot)
     {
-        var bmp = new WriteableBitmap(new PixelSize(icon.Width, icon.Height), new Vector(96, 96),
-            PixelFormat.Bgra8888, AlphaFormat.Unpremul);
-        using var fb = bmp.Lock();
-        System.Runtime.InteropServices.Marshal.Copy(icon.Pixels, 0, fb.Address, icon.Pixels.Length);
-        return bmp;
+        if (slot == _dropSlot) return;
+        _dropSlot = slot;
+        var half = SlotStep / 2;
+        for (var i = 0; i < _views.Count; i++)
+            _views[i].ShiftTarget = i < slot ? -half : half;
+        StartMagnify();
+    }
+
+    private void EndDropPreview()
+    {
+        _dragOver = false;
+        if (_dropSlot < 0) return;
+        _dropSlot = -1;
+        foreach (var v in _views) v.ShiftTarget = 0;
+        StartMagnify();
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        var files = e.DataTransfer.TryGetFiles();
+        if (files == null)
+        {
+            EndDropPreview();
+            return;
+        }
+
+        var p = e.GetPosition(_panel);
+        var slot = InsertionSlot(Horizontal ? p.X : p.Y);
+        var added = new List<DockItem>();
+        foreach (var file in files)
+        {
+            if (file.TryGetLocalPath() is not { } path) continue;
+            var item = DockManager.CreateItem(path);
+            _config.Items.Insert(Math.Min(slot + added.Count, _config.Items.Count), item);
+            added.Add(item);
+        }
+
+        e.Handled = true;
+        _dragOver = false;
+        _dropSlot = -1;
+        if (added.Count == 0)
+        {
+            EndDropPreview();
+            return;
+        }
+
+        OnItemsEdited();
+        // Open the editor after the OLE drop call has returned.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (added.Count == 1) _manager.ShowSettings(_config, added[0]);
+            else _manager.ShowSettings(_config, null, true);
+        });
+    }
+
+    /// <summary>Ends a drag: commits the new order, or slides everything back when cancelled.</summary>
+    private void DragEnd(ItemView view, bool commit)
+    {
+        var from = _views.IndexOf(view);
+        var to = _dragTo;
+        _dragView = null;
+
+        if (commit && from >= 0 && to != from)
+        {
+            var item = _config.Items[from];
+            _config.Items.RemoveAt(from);
+            _config.Items.Insert(to, item);
+            OnItemsEdited();
+            return;
+        }
+
+        foreach (var v in _views) v.ShiftTarget = 0;
+        StartMagnify();
     }
 
     private sealed class ItemView
@@ -473,7 +650,7 @@ public sealed class DockWindow : Window
         private readonly Image _image;
         private readonly TranslateTransform _translate = new();
         private readonly ScaleTransform _scale = new();
-        private readonly TranslateTransform _spread = new();
+        private readonly TranslateTransform _shift = new();
         private DispatcherTimer? _timer;
 
         public DockItem Item { get; }
@@ -482,11 +659,17 @@ public sealed class DockWindow : Window
         /// <summary>Current eased magnification of this icon (1 = resting size).</summary>
         public double Scale { get; set; } = 1;
 
-        public void ApplyMagnification(double offsetAlong, bool horizontal)
+        /// <summary>Offset along the dock while a drag/drop moves icons aside, eased toward <see cref="ShiftTarget"/>.</summary>
+        public double Shift { get; set; }
+        public double ShiftTarget { get; set; }
+
+        public void Apply(bool horizontal)
         {
             _scale.ScaleX = _scale.ScaleY = Scale;
-            _spread.X = horizontal ? offsetAlong : 0;
-            _spread.Y = horizontal ? 0 : offsetAlong;
+            _shift.X = horizontal ? Shift : 0;
+            _shift.Y = horizontal ? 0 : Shift;
+            // Later siblings paint on top, so lift the growing (or dragged) icon above its neighbours.
+            Control.ZIndex = _owner._dragView == this ? 2 : Scale > 1 ? 1 : 0;
         }
 
         public ItemView(DockWindow owner, DockItem item)
@@ -508,19 +691,12 @@ public sealed class DockWindow : Window
                 Width = size,
                 Height = size,
                 Opacity = owner._config.IconAlpha / 255.0,
-                RenderTransformOrigin = origin,                RenderTransform = new TransformGroup { Children = { _scale, _spread, _translate } },
+                RenderTransformOrigin = origin,
+                RenderTransform = new TransformGroup { Children = { _scale, _translate, _shift } },
             };
             RenderOptions.SetBitmapInterpolationMode(_image, BitmapInterpolationMode.HighQuality);
-            if (!TryLoadImageFile(item.IconPath, out var fileIcon))
-            {
-                // Rasterize at the magnified size so the enlarged icon stays sharp.
-                var icon = owner._icons.GetIcon(item, (int)Math.Ceiling(size * owner.Magnification));
-                if (icon != null) _image.Source = ToAvalonia(icon);
-            }
-            else
-            {
-                _image.Source = fileIcon;
-            }
+            // Rasterize at the magnified size so the enlarged icon stays sharp.
+            _image.Source = IconImages.Load(owner._manager.Icons, item, (int)Math.Ceiling(size * owner.Magnification));
 
             var host = new Border { Background = Brushes.Transparent, Child = _image };
             ToolTip.SetTip(host, item.Label);
@@ -562,22 +738,41 @@ public sealed class DockWindow : Window
                 if (pressAt is not { } start || owner._config.Locked) return;
                 var now = e.GetPosition(owner._panel);
                 if (Math.Abs(now.X - start.X) + Math.Abs(now.Y - start.Y) > 8) dragging = true;
-                if (dragging) host.Opacity = 0.6;
+                if (!dragging) return;
+                host.Opacity = 0.6;
+                owner.DragMove(this, owner.Horizontal ? now.X - start.X : now.Y - start.Y);
             };
             host.PointerReleased += (_, e) =>
             {
                 var was = pressAt;
+                var wasDragging = dragging;
                 pressAt = null;
+                dragging = false;
                 owner._pressed = false;
                 e.Pointer.Capture(null);
                 host.Opacity = 1;
-                if (was == null || e.InitialPressMouseButton != MouseButton.Left) return;
+                if (was == null || e.InitialPressMouseButton != MouseButton.Left)
+                {
+                    if (wasDragging) owner.DragEnd(this, false);
+                    return;
+                }
 
-                if (dragging)
-                    owner.MoveItem(this, e.GetPosition(owner._panel));
-                else
-                    owner.Activate(this);
+                if (wasDragging)
+                    owner.DragEnd(this, true);
+                else if (new Avalonia.Rect(_image.Bounds.Size).Contains(e.GetPosition(_image)))
+                    owner.Activate(this); // pressed on the icon but released elsewhere = cancelled
             };
+            host.PointerCaptureLost += (_, _) =>
+            {
+                // Capture taken away mid-drag (e.g. another window grabbed the pointer): put everything back.
+                if (!dragging) return;
+                pressAt = null;
+                dragging = false;
+                owner._pressed = false;
+                host.Opacity = 1;
+                owner.DragEnd(this, false);
+            };
+            host.ContextMenu = owner.TrackMenu(owner.BuildItemMenu(item));
             Control = host;
         }
 

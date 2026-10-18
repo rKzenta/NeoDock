@@ -9,7 +9,7 @@ namespace NeoDock.App;
 
 public partial class App : Application
 {
-    private readonly List<DockWindow> _docks = [];
+    private DockManager? _manager;
 
     public override void Initialize()
     {
@@ -31,9 +31,6 @@ public partial class App : Application
             var store = new ConfigStore(configPath);
             var firstRun = customPath == null && !File.Exists(configPath);
             var config = store.Load();
-            var icons = new Win32IconProvider();
-            var launcher = new ShellLauncher();
-            var reserver = new AppBarReserver();
 
             // A throwaway window gives access to Screens before any dock exists.
             var probe = new Window { ShowInTaskbar = false, Width = 1, Height = 1 };
@@ -43,8 +40,9 @@ public partial class App : Application
                 store.Save(config);
             }
 
-            if (config.Docks.Count == 0)
-                config.Docks.Add(new DockConfig { Name = "Dock" });
+            // A fresh install gets one starter dock; later the user can also delete every dock.
+            if (config.Docks.Count == 0 && (firstRun || !File.Exists(configPath)))
+                config.Docks.Add(new DockConfig { Name = "Bottom dock" });
 
             // Earlier imports named every dock after Winstep's product.
             var renamed = false;
@@ -56,14 +54,11 @@ public partial class App : Application
 
             if (renamed) store.Save(config);
 
-            foreach (var dock in config.Docks)
-            {
-                var window = new DockWindow(dock, icons, launcher, reserver, () => store.Save(config));
-                _docks.Add(window);
+            _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(), new AppBarReserver());
+            _manager.Start();
+            foreach (var window in _manager.Windows)
                 window.Show();
-            }
 
-            desktop.MainWindow = _docks[0];
             SetUpTrayIcon(desktop);
         }
 
@@ -72,22 +67,34 @@ public partial class App : Application
 
     private void SetUpTrayIcon(IClassicDesktopStyleApplicationLifetime desktop)
     {
+        var tray = new TrayIcon { ToolTipText = "NeoDock", Icon = new WindowIcon(MakeTrayBitmap()) };
+        TrayIcon.SetIcons(this, new TrayIcons { tray });
+        BuildTrayMenu(tray);
+        _manager!.DocksChanged += () => BuildTrayMenu(tray);
+    }
+
+    private void BuildTrayMenu(TrayIcon tray)
+    {
+        var manager = _manager!;
         var menu = new NativeMenu();
-        for (var i = 0; i < _docks.Count; i++)
+        var settings = new NativeMenuItem("Settings…");
+        settings.Click += (_, _) => manager.ShowSettings();
+        menu.Add(settings);
+        menu.Add(new NativeMenuItemSeparator());
+
+        foreach (var dock in manager.Config.Docks)
         {
-            var dock = _docks[i];
-            var item = new NativeMenuItem($"Dock {i + 1} ({dock.Config.Edge}) settings…");
-            item.Click += (_, _) => dock.ShowSettings();
+            var d = dock;
+            var item = new NativeMenuItem($"{d.Name} settings…");
+            item.Click += (_, _) => manager.ShowSettings(d);
             menu.Add(item);
         }
 
         menu.Add(new NativeMenuItemSeparator());
         var exit = new NativeMenuItem("Exit NeoDock");
-        exit.Click += (_, _) => desktop.Shutdown();
+        exit.Click += (_, _) => manager.Shutdown();
         menu.Add(exit);
-
-        var tray = new TrayIcon { ToolTipText = "NeoDock", Icon = new WindowIcon(MakeTrayBitmap()), Menu = menu };
-        TrayIcon.SetIcons(this, new TrayIcons { tray });
+        tray.Menu = menu;
     }
 
     /// <summary>Simple generated glyph (rounded dock bar with three dots) so no asset is needed.</summary>
