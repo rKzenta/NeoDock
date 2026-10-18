@@ -63,7 +63,7 @@ public sealed class DockConfig
 
     public int IconSize { get; set; } = 48;
 
-    /// <summary>0..255, mirrors Winstep's DockIconAlpha.</summary>
+    /// <summary>0..255 icon opacity.</summary>
     public byte IconAlpha { get; set; } = 255;
 
     public ActivationFx ActivationFx { get; set; } = ActivationFx.Bounce;

@@ -30,7 +30,7 @@ public sealed unsafe class Win32IconProvider : IIconProvider
                 if (bmp != null) return bmp;
             }
 
-            // Winstep stores some paths wrapped in quotes.
+            // Paths may arrive wrapped in quotes (e.g. "Copy as path").
             var path = Environment.ExpandEnvironmentVariables(item.Path).Trim('"');
             if (item.Kind == DockItemKind.Link)
             {

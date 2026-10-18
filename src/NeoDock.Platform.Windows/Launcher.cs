@@ -13,7 +13,7 @@ public sealed class ShellLauncher : ILauncher
 {
     public void Launch(DockItem item)
     {
-        // Winstep stores some paths wrapped in quotes; raw shortcut targets may use %VARS%.
+        // Paths may arrive wrapped in quotes (e.g. "Copy as path"); raw shortcut targets may use %VARS%.
         var startInfo = new ProcessStartInfo
         {
             FileName = Environment.ExpandEnvironmentVariables(item.Path.Trim('"')),
