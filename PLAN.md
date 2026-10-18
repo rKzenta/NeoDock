@@ -71,6 +71,7 @@ P/Invoke only (no reflection-based COM). Publish must be free of trim/AOT warnin
 | 8 | Unified settings window with breadcrumbs (Docks › Dock › Items › Item), add/remove docks at runtime (`DockManager`) | Implemented, debug build 0 warnings; awaiting user verification |
 | 9 | Live drag-to-reorder on the dock (icon follows pointer, neighbours slide aside) | Implemented; awaiting user verification |
 | 10 | Drop files from Explorer onto a dock: inserted at the drop slot, then the item editor opens | Implemented; awaiting user verification |
+| 11 | Locator arrow: "Find" button per dock on the Docks page; arrow stays over the dock being edited in settings (`DockMarker`) | Implemented, debug build 0 warnings; awaiting user verification, AOT publish not yet run |
 
 ## Verification
 

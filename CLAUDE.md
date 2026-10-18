@@ -68,4 +68,5 @@ keep it updated as work progresses.
 - Animate with `RequestAnimationFrame` and time-based easing, not `DispatcherTimer` (uneven ~15.6 ms ticks look jerky).
 - Settings are one `SettingsWindow` with a page stack (`SettingsWindow.Page` = title, builder, validity); pages hold model objects, not indices. Changes made in the window go through `DockManager.DockChanged`; changes made on the dock itself (menu, drag, drop) call `DockWindow.OnItemsEdited`, which also refreshes the open settings pages.
 - Icon shifts (live reorder and the drop gap) are `ItemView.Shift/ShiftTarget`, eased in `StepMagnification`; `AlongRoom` reserves half a slot of transparent window padding for them.
+- The locator arrow (`DockMarker`) is a separate click-through overlay window (`NativeWindow.MakeOverlayWindow`), so the dock's size and reservation stay untouched. `SettingsWindow.Render` marks the dock of the top page (`Page.Dock`); a marked below-windows dock is kept raised.
 - `python` is only the Store stub on this machine; do scripted edits with the Edit tool or sed.
