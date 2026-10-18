@@ -29,30 +29,12 @@ public partial class App : Application
             var customPath = argIndex >= 0 && argIndex + 1 < args.Length ? args[argIndex + 1] : null;
             var configPath = customPath ?? ConfigStore.GetDefaultPath();
             var store = new ConfigStore(configPath);
-            var firstRun = customPath == null && !File.Exists(configPath);
+            var isNew = !File.Exists(configPath);
             var config = store.Load();
 
-            // A throwaway window gives access to Screens before any dock exists.
-            var probe = new Window { ShowInTaskbar = false, Width = 1, Height = 1 };
-            if (firstRun && config.Docks.Count == 0)
-            {
-                ImportFromWinstep(config, probe.Screens);
-                store.Save(config);
-            }
-
             // A fresh install gets one starter dock; later the user can also delete every dock.
-            if (config.Docks.Count == 0 && (firstRun || !File.Exists(configPath)))
+            if (isNew && config.Docks.Count == 0)
                 config.Docks.Add(new DockConfig { Name = "Bottom dock" });
-
-            // Earlier imports named every dock after Winstep's product.
-            var renamed = false;
-            foreach (var dock in config.Docks.Where(d => d.Name.Equals("NeXuS", StringComparison.OrdinalIgnoreCase)))
-            {
-                dock.Name = $"{dock.Edge} dock";
-                renamed = true;
-            }
-
-            if (renamed) store.Save(config);
 
             _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(), new Win32ShortcutResolver(), new AppBarReserver());
             _manager.Start();
@@ -119,38 +101,5 @@ public partial class App : Application
 
         System.Runtime.InteropServices.Marshal.Copy(px, 0, fb.Address, px.Length);
         return bmp;
-    }
-
-    /// <summary>
-    /// Converts Winstep's absolute top-left dock coordinates into a monitor index and a
-    /// center-along-edge percentage, which survive resolution changes.
-    /// </summary>
-    private static void ImportFromWinstep(AppConfig config, Screens? screens)
-    {
-        var imported = WinstepImporter.TryImport();
-        if (imported == null) return;
-
-        var all = screens?.All ?? [];
-        foreach (var (dock, posX, posY) in imported)
-        {
-            var index = 0;
-            for (var i = 0; i < all.Count; i++)
-            {
-                if (all[i].Bounds.Contains(new PixelPoint(posX, posY))) { index = i; break; }
-            }
-
-            dock.MonitorIndex = index;
-            if (all.Count > 0)
-            {
-                dock.MonitorDevice = ScreenResolver.DeviceName(all[index]);
-                var b = all[index].Bounds;
-                var length = dock.Items.Count * (dock.IconSize + dock.IconSpacing) + 12;
-                var horizontal = dock.Edge is Edge.Top or Edge.Bottom;
-                var center = horizontal ? posX - b.X + length / 2.0 : posY - b.Y + length / 2.0;
-                dock.AlignmentPercent = Math.Clamp(center / (horizontal ? b.Width : b.Height) * 100, 0, 100);
-            }
-
-            config.Docks.Add(dock);
-        }
     }
 }
