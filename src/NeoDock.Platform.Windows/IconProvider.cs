@@ -16,7 +16,7 @@ public sealed unsafe class Win32IconProvider : IIconProvider
 
     public IconBitmap? GetIcon(DockItem item, int sizePx)
     {
-        var key = $"{item.IconPath}|{item.Path}";
+        var key = $"{item.Kind}|{item.IconPath}|{item.Path}";
         return _cache.GetOrAdd((key, sizePx), _ => Extract(item, sizePx));
     }
 
@@ -32,6 +32,12 @@ public sealed unsafe class Win32IconProvider : IIconProvider
 
             // Winstep stores some paths wrapped in quotes.
             var path = Environment.ExpandEnvironmentVariables(item.Path).Trim('"');
+            if (item.Kind == DockItemKind.Link)
+            {
+                // Resolved per render rather than stored, so it follows the default browser.
+                return ProtocolIcon(path) is { } icon ? FromIconFile(icon, size) : null;
+            }
+
             if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
             {
                 var iconFile = ReadUrlIcon(path);
@@ -72,24 +78,22 @@ public sealed unsafe class Win32IconProvider : IIconProvider
         return FromIconFile(path, size) ?? (File.Exists(path) ? FromShell(path, size) : null);
     }
 
-    private static (string File, int Index)? ReadUrlIcon(string urlPath)
+    private static (string File, int Index)? ReadUrlIcon(string urlPath) =>
+        UrlShortcutFile.Read(urlPath) is { IconFile: { } file } parsed ? (file, parsed.IconIndex) : null;
+
+    /// <summary>Default icon of a URL scheme's handler, e.g. the browser for https; "path,index" or null.</summary>
+    private static string? ProtocolIcon(string url)
     {
-        if (!File.Exists(urlPath)) return null;
-        string? file = null;
-        var index = 0;
-        var inShortcut = false;
-        foreach (var line in File.ReadLines(urlPath))
+        var colon = url.IndexOf(':');
+        if (colon <= 0) return null;
+        var buf = new char[520];
+        uint len = (uint)buf.Length;
+        fixed (char* p = buf)
         {
-            // Skip sections such as [InternetShortcut.A], which hold UTF-7 encoded duplicates.
-            if (line.StartsWith('[')) inShortcut = line.Trim().Equals("[InternetShortcut]", StringComparison.OrdinalIgnoreCase);
-            if (!inShortcut) continue;
-            if (line.StartsWith("IconFile=", StringComparison.OrdinalIgnoreCase))
-                file = line[9..].Trim();
-            else if (line.StartsWith("IconIndex=", StringComparison.OrdinalIgnoreCase))
-                int.TryParse(line[10..].Trim(), out index);
+            if (AssocQueryStringW(AssocfIsProtocol, AssocstrDefaultIcon, url[..colon], null, p, &len) != 0) return null;
         }
 
-        return string.IsNullOrEmpty(file) ? null : (file, index);
+        return new string(buf, 0, (int)Math.Max(0, len - 1));
     }
 
     private static IconBitmap? FromIconFile(string file, int size, int index = 0)
@@ -121,8 +125,25 @@ public sealed unsafe class Win32IconProvider : IIconProvider
     private static IconBitmap? FromShell(string path, int size, int? forceList = null)
     {
         var info = new ShFileInfo();
-        var flags = SHGFI_SYSICONINDEX;
-        if (SHGetFileInfoW(path, 0, ref info, (uint)sizeof(ShFileInfo), flags) == 0) return null;
+        if (path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
+        {
+            // Parsing names (shell:::{GUID}, shell:AppsFolder\...) are not file paths; go through a PIDL.
+            void* pidl;
+            if (SHParseDisplayName(path, 0, &pidl, 0, null) != 0 || pidl == null) return null;
+            try
+            {
+                if (SHGetFileInfoPidl(pidl, 0, ref info, (uint)sizeof(ShFileInfo), SHGFI_SYSICONINDEX | SHGFI_PIDL) == 0) return null;
+            }
+            finally
+            {
+                CoTaskMemFree(pidl);
+            }
+        }
+        else if (SHGetFileInfoW(path, 0, ref info, (uint)sizeof(ShFileInfo), SHGFI_SYSICONINDEX) == 0)
+        {
+            return null;
+        }
+
 
         // 0=32px, 2=48px, 4=256px. Pick the smallest list that is not smaller than requested.
         var list = forceList ?? (size <= 32 ? 0 : size <= 48 ? 2 : 4);
@@ -225,6 +246,16 @@ public sealed unsafe class Win32IconProvider : IIconProvider
     // ---- Win32 ----
 
     private const uint SHGFI_SYSICONINDEX = 0x4000;
+    private const uint SHGFI_PIDL = 0x8;
+
+    [DllImport("shell32.dll", EntryPoint = "SHGetFileInfoW")]
+    private static extern nint SHGetFileInfoPidl(void* pidl, uint attrs, ref ShFileInfo info, uint cb, uint flags);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHParseDisplayName(string name, nint bindCtx, void** pidl, uint attrsIn, uint* attrsOut);
+
+    [DllImport("ole32.dll")]
+    private static extern void CoTaskMemFree(void* p);
     private const int ILD_TRANSPARENT = 1;
     private static readonly Guid IidImageList = new("46EB5926-582E-4017-9FDF-E8998DAA0950");
 
@@ -290,6 +321,12 @@ public sealed unsafe class Win32IconProvider : IIconProvider
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(nint h);
+
+    private const uint AssocfIsProtocol = 0x1000;
+    private const int AssocstrDefaultIcon = 15;
+
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    private static extern int AssocQueryStringW(uint flags, int str, string assoc, string? extra, char* output, uint* len);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern nint SHGetFileInfoW(string path, uint attrs, ref ShFileInfo info, uint cb, uint flags);
