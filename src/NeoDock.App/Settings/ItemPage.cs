@@ -74,8 +74,21 @@ internal static class ItemPage
                 break;
         }
 
-        p.Children.Add(SettingsControls.Row("Icon path", WithBrowse(w, icon, "Choose icon",
-            [new FilePickerFileType("Icons and images") { Patterns = ["*.ico", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.exe", "*.dll"] }]), 100));
+        var iconRow = (StackPanel)WithBrowse(w, icon, "Choose icon",
+            [new FilePickerFileType("Icons and images") { Patterns = ["*.ico", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.exe", "*.dll", "*.icl", "*.cpl", "*.ocx"] }],
+            onPicked: picked =>
+            {
+                // Files holding several icons open the picker right away.
+                if (manager.Icons.CountIcons(picked) > 1) w.Push(IconPickerPage.Create(w, dock, item, picked));
+            });
+        iconRow.Children.Add(SettingsControls.Button("Pick…", () =>
+        {
+            var file = IconPickerPage.Split(item.IconPath).File;
+            if (string.IsNullOrWhiteSpace(file)) file = item.Kind == DockItemKind.Program ? item.Path.Trim('"') : "";
+            if (string.IsNullOrWhiteSpace(file)) file = @"%SystemRoot%\System32\shell32.dll";
+            w.Push(IconPickerPage.Create(w, dock, item, file));
+        }));
+        p.Children.Add(SettingsControls.Row("Icon path", iconRow, 100));
 
         if (Shortcuts.IsShortcut(item.Path))
         {
@@ -108,13 +121,17 @@ internal static class ItemPage
 
     private static readonly string[] KindNames = ["Program", "File or folder", "Link"];
 
-    private static Control WithBrowse(SettingsWindow w, TextBox box, string title, IReadOnlyList<FilePickerFileType>? types, bool folder = false)
+    private static Control WithBrowse(SettingsWindow w, TextBox box, string title, IReadOnlyList<FilePickerFileType>? types, bool folder = false, Action<string>? onPicked = null)
     {
         var browse = SettingsControls.Button("Browse…", () => { });
         browse.Click += async (_, _) =>
         {
             var files = await w.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, FileTypeFilter = types });
-            if (files.Count > 0 && files[0].TryGetLocalPath() is { } picked) box.Text = picked;
+            if (files.Count > 0 && files[0].TryGetLocalPath() is { } picked)
+            {
+                box.Text = picked;
+                onPicked?.Invoke(picked);
+            }
         };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { box, browse } };
         if (folder)
