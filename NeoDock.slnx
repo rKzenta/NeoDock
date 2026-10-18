@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NeoDock.App/NeoDock.App.csproj" />
+    <Project Path="src/NeoDock.Core/NeoDock.Core.csproj" />
+    <Project Path="src/NeoDock.Platform.Windows/NeoDock.Platform.Windows.csproj" />
+  </Folder>
+</Solution>
