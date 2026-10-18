@@ -1,0 +1,68 @@
+# CLAUDE.md
+
+NeoDock: a Windows-only reimplementation of Winstep NeXuS docks in C# / Avalonia,
+published as NativeAOT. See `PLAN.md` for scope, findings and milestone status —
+keep it updated as work progresses.
+
+## Conventions
+
+- All code comments, documentation, commit messages and these files are written in **English**.
+- Match the surrounding code style; keep comments sparse and explain *why*, not *what*.
+- Keep `PLAN.md` (milestone table, notes) and this file current after each completed step.
+
+## Layout
+
+- `src/NeoDock.Core` — platform-agnostic models, JSON config, interfaces, registry importer.
+- `src/NeoDock.Platform.Windows` — Win32 implementations of the Core interfaces.
+- `src/NeoDock.App` — Avalonia UI (WinExe, NativeAOT).
+
+## Build and publish
+
+- Debug build: `dotnet build NeoDock.slnx`
+- NativeAOT publish needs the MSVC environment. From PowerShell run:
+  `cmd.exe /c "D:\User\repos\NeoDock\publish-aot.bat"`
+  (Git Bash mangles `cmd /c`; the "vswhere.exe is not recognized" line from `vcvars64` is harmless.)
+- Output: `src/NeoDock.App/bin/x64/Release/net10.0-windows/win-x64/publish/NeoDock.App.exe`.
+
+## AOT rules
+
+- No runtime reflection. JSON goes through the source-generated `ConfigJsonContext`
+  (register every serialized type there).
+- Use compiled bindings (`AvaloniaUseCompiledBindingsByDefault`); set `x:DataType` in XAML.
+- Win32 via `LibraryImport`/P/Invoke only; no reflection-based COM.
+- The publish must stay free of trim/AOT warnings.
+
+## Config
+
+- `NeoDock.App.exe --config <path>` uses a scratch config file (no Winstep import) for testing.
+- Docks identify their monitor by GDI device name (`MonitorDevice`), falling back to `MonitorIndex`.
+
+- Stored at `%AppData%\NeoDock\config.json` (`ConfigStore`).
+- On first run, if absent, import from `HKCU\Software\WinSTEP2000\WorkSHELF\Docks`
+  (`WinstepImporter`); only Type-1 items are imported.
+
+## Environment
+
+- .NET SDK 10, Avalonia 12.1.4, Visual Studio 2026 Community (for the native linker).
+
+## Gotchas
+
+- AppBar reservation: reserve only after the window size is stable (first layout passes report bogus
+  bounds), place windows with `NativeWindow.Move` rather than Avalonia `Position`, and re-assert the
+  position after the shell has processed all reservations.
+- The dev machine's display alternates between 1920x1080 and 1280x720 depending on the session;
+  screenshots/rects must be taken in the same state.
+- PowerShell tool calls do not share `Add-Type` types; put helpers in a script file.
+- Below-windows mode (`AutoHideMode.BelowWindows`): the covered dock gets no pointer events, so the edge
+  touch is detected by polling `NativeWindow.TryGetCursor`; z-order is changed with `NativeWindow.Raise`/`Lower`.
+- Below-windows trigger strip is built from the monitor bounds; the dock itself is placed in the work area.
+- Avalonia parents every window to one hidden owner, and owned windows change z-order together, so all docks
+  rose at once; `NativeWindow.MakeDockWindow` drops the owner (`GWLP_HWNDPARENT = 0`) and sets `WS_EX_TOOLWINDOW`.
+- A window that gets activated (a dock, or the context-menu popup owned by it) becomes owner of a "Default IME"
+  window, after which `SetWindowPos(HWND_TOPMOST)` returns success but silently does nothing: that dock never
+  reappears (showed up as "right dock stops working", and after closing its menu). `App` calls
+  `NativeWindow.DisableImeForThread()` before any window exists; only CJK IME input is lost.
+- Dock windows are `WS_EX_NOACTIVATE` so Windows never raises them on its own; `PollCursor` also reconciles `_raised`
+  with the real `WS_EX_TOPMOST`. `Lower` must use `HWND_BOTTOM` alone (going through `HWND_NOTOPMOST` flashes the dock).
+- Shell jumbo (256 px) image list draws small icons into the top-left corner; `FromShell` detects that and falls back to the 48 px list.
+- Animate with `RequestAnimationFrame` and time-based easing, not `DispatcherTimer` (uneven ~15.6 ms ticks look jerky).
