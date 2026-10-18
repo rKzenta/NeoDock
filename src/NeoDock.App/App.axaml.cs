@@ -54,7 +54,7 @@ public partial class App : Application
 
             if (renamed) store.Save(config);
 
-            _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(), new AppBarReserver());
+            _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(), new Win32ShortcutResolver(), new AppBarReserver());
             _manager.Start();
             foreach (var window in _manager.Windows)
                 window.Show();

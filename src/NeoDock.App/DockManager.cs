@@ -12,16 +12,18 @@ public sealed class DockManager
 {
     private readonly ConfigStore _store;
     private readonly ILauncher _launcher;
+    private readonly IShortcutResolver _shortcuts;
     private readonly IScreenReserver _reserver;
     private readonly List<DockWindow> _windows = [];
     private SettingsWindow? _settings;
 
-    public DockManager(AppConfig config, ConfigStore store, IIconProvider icons, ILauncher launcher, IScreenReserver reserver)
+    public DockManager(AppConfig config, ConfigStore store, IIconProvider icons, ILauncher launcher, IShortcutResolver shortcuts, IScreenReserver reserver)
     {
         Config = config;
         _store = store;
         Icons = icons;
         _launcher = launcher;
+        _shortcuts = shortcuts;
         _reserver = reserver;
     }
 
@@ -122,14 +124,37 @@ public sealed class DockManager
 
     public IImage? LoadIcon(DockItem item, int size) => IconImages.Load(Icons, item, size);
 
-    public static DockItem CreateItem(string path)
+    /// <summary>A shortcut becomes a standalone item; anything else is typed by what it is.</summary>
+    public DockItem CreateItem(string path)
     {
+        if (Shortcuts.IsShortcut(path) && _shortcuts.Resolve(path) is { } resolved) return resolved;
+
         var isDir = Directory.Exists(path);
+        var program = !isDir && Shortcuts.IsExecutable(path);
         return new DockItem
         {
+            Kind = program ? DockItemKind.Program : DockItemKind.File,
             Label = isDir ? System.IO.Path.GetFileName(path.TrimEnd('\\', '/')) : System.IO.Path.GetFileNameWithoutExtension(path),
             Path = path,
-            WorkingDirectory = isDir ? null : System.IO.Path.GetDirectoryName(path),
+            WorkingDirectory = program ? System.IO.Path.GetDirectoryName(path) : null,
         };
+    }
+
+    /// <summary>
+    /// Replaces a shortcut item's target with the shortcut's contents, in place (settings pages hold the object).
+    /// A label or icon the item already has is kept. Returns false, leaving the item untouched, when the shortcut cannot be read.
+    /// </summary>
+    public bool ConvertShortcut(DockItem item)
+    {
+        if (!Shortcuts.IsShortcut(item.Path) || _shortcuts.Resolve(item.Path) is not { } resolved) return false;
+
+        item.Kind = resolved.Kind;
+        item.Path = resolved.Path;
+        item.Arguments = resolved.Arguments;
+        item.WorkingDirectory = resolved.WorkingDirectory;
+        item.RunAsAdmin = resolved.RunAsAdmin;
+        if (string.IsNullOrWhiteSpace(item.Label)) item.Label = resolved.Label;
+        if (string.IsNullOrWhiteSpace(item.IconPath)) item.IconPath = resolved.IconPath;
+        return true;
     }
 }

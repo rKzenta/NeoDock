@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using NeoDock.Core;
+using NeoDock.Core.Platform;
 
 namespace NeoDock.App.Settings;
 
@@ -49,7 +50,7 @@ internal static class ItemsPage
             var files = await w.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Add item", AllowMultiple = true });
             foreach (var file in files)
             {
-                if (file.TryGetLocalPath() is { } path) dock.Items.Add(DockManager.CreateItem(path));
+                if (file.TryGetLocalPath() is { } path) dock.Items.Add(manager.CreateItem(path));
             }
 
             Reload(dock.Items.Count - 1);
@@ -79,6 +80,34 @@ internal static class ItemsPage
                 SettingsControls.Button("Down", () => Move(1)),
             },
         });
+        if (dock.Items.Any(i => Shortcuts.IsShortcut(i.Path)))
+        {
+            var status = new TextBlock { Opacity = 0.6 };
+            p.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children =
+                {
+                    SettingsControls.Button("Convert shortcuts", () =>
+                    {
+                        var shortcuts = dock.Items.Where(i => Shortcuts.IsShortcut(i.Path)).ToList();
+                        var failed = shortcuts.Count(i => !manager.ConvertShortcut(i));
+                        manager.DockChanged(dock);
+                        if (failed == 0)
+                        {
+                            w.Refresh();
+                            return;
+                        }
+
+                        Reload(list.SelectedIndex);
+                        status.Text = $"{failed} shortcut(s) could not be read.";
+                    }),
+                    status,
+                },
+            });
+        }
+
         p.Children.Add(new TextBlock { Text = "Tip: drop files from Explorer straight onto the dock to add them.", Opacity = 0.6 });
 
         Reload(0);

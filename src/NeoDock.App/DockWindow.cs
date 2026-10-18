@@ -662,7 +662,7 @@ public sealed class DockWindow : Window
         foreach (var file in files)
         {
             if (file.TryGetLocalPath() is not { } path) continue;
-            var item = DockManager.CreateItem(path);
+            var item = _manager.CreateItem(path);
             _config.Items.Insert(Math.Min(slot + added.Count, _config.Items.Count), item);
             added.Add(item);
         }

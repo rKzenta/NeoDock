@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using NeoDock.Core;
+using NeoDock.Core.Platform;
 
 namespace NeoDock.App.Settings;
 
@@ -44,14 +45,55 @@ internal static class ItemPage
             Changed();
         }, 340);
 
+        var kind = new ComboBox { ItemsSource = KindNames, SelectedIndex = (int)item.Kind, MinWidth = 160 };
+        kind.SelectionChanged += (_, _) =>
+        {
+            if (kind.SelectedIndex < 0 || kind.SelectedIndex == (int)item.Kind) return;
+            item.Kind = (DockItemKind)kind.SelectedIndex;
+            Changed();
+            w.Refresh(); // the rows below depend on the type
+        };
+
         var p = new StackPanel { Spacing = 8 };
         p.Children.Add(SettingsControls.Row("Icon", preview, 100));
+        p.Children.Add(SettingsControls.Row("Type", kind, 100));
         p.Children.Add(SettingsControls.Row("Label", label, 100));
-        p.Children.Add(SettingsControls.Row("Path", WithBrowse(w, path, "Choose program or file", null), 100));
-        p.Children.Add(SettingsControls.Row("Arguments", args, 100));
-        p.Children.Add(SettingsControls.Row("Working dir", workDir, 100));
+        switch (item.Kind)
+        {
+            case DockItemKind.Program:
+                p.Children.Add(SettingsControls.Row("Program", WithBrowse(w, path, "Choose program", null), 100));
+                p.Children.Add(SettingsControls.Row("Arguments", args, 100));
+                p.Children.Add(SettingsControls.Row("Working dir", workDir, 100));
+                p.Children.Add(SettingsControls.Check("Run as administrator", item.RunAsAdmin, v => item.RunAsAdmin = v, Changed));
+                break;
+            case DockItemKind.File:
+                p.Children.Add(SettingsControls.Row("File or folder", WithBrowse(w, path, "Choose file", null, folder: true), 100));
+                break;
+            default:
+                p.Children.Add(SettingsControls.Row("URL", path, 100));
+                break;
+        }
+
         p.Children.Add(SettingsControls.Row("Icon path", WithBrowse(w, icon, "Choose icon",
             [new FilePickerFileType("Icons and images") { Patterns = ["*.ico", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.exe", "*.dll"] }]), 100));
+
+        if (Shortcuts.IsShortcut(item.Path))
+        {
+            var note = new TextBlock { Text = "This item points at a shortcut file.", Opacity = 0.6 };
+            p.Children.Add(note);
+            p.Children.Add(SettingsControls.Button("Convert to standalone item", () =>
+            {
+                if (manager.ConvertShortcut(item))
+                {
+                    Changed();
+                    w.Refresh();
+                }
+                else
+                {
+                    note.Text = "The shortcut could not be read.";
+                }
+            }));
+        }
 
         p.Children.Add(SettingsControls.Button("Remove item", () =>
         {
@@ -64,7 +106,9 @@ internal static class ItemPage
         return p;
     }
 
-    private static Control WithBrowse(SettingsWindow w, TextBox box, string title, IReadOnlyList<FilePickerFileType>? types)
+    private static readonly string[] KindNames = ["Program", "File or folder", "Link"];
+
+    private static Control WithBrowse(SettingsWindow w, TextBox box, string title, IReadOnlyList<FilePickerFileType>? types, bool folder = false)
     {
         var browse = SettingsControls.Button("Browse…", () => { });
         browse.Click += async (_, _) =>
@@ -72,6 +116,18 @@ internal static class ItemPage
             var files = await w.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, FileTypeFilter = types });
             if (files.Count > 0 && files[0].TryGetLocalPath() is { } picked) box.Text = picked;
         };
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { box, browse } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { box, browse } };
+        if (folder)
+        {
+            var pick = SettingsControls.Button("Folder…", () => { });
+            pick.Click += async (_, _) =>
+            {
+                var folders = await w.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose folder" });
+                if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } picked) box.Text = picked;
+            };
+            row.Children.Add(pick);
+        }
+
+        return row;
     }
 }
