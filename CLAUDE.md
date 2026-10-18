@@ -14,7 +14,7 @@ keep it updated as work progresses.
 
 - `src/NeoDock.Core` — platform-agnostic models, JSON config, interfaces, registry importer.
 - `src/NeoDock.Platform.Windows` — Win32 implementations of the Core interfaces.
-- `src/NeoDock.App` — Avalonia UI (WinExe, NativeAOT).
+- `src/NeoDock.App` — Avalonia UI (WinExe, NativeAOT): `DockManager` (docks, config, settings window), `DockWindow` (one per dock), `SettingsWindow` + `Settings/` pages (breadcrumb navigation), `IconImages`.
 
 ## Build and publish
 
@@ -66,3 +66,6 @@ keep it updated as work progresses.
   with the real `WS_EX_TOPMOST`. `Lower` must use `HWND_BOTTOM` alone (going through `HWND_NOTOPMOST` flashes the dock).
 - Shell jumbo (256 px) image list draws small icons into the top-left corner; `FromShell` detects that and falls back to the 48 px list.
 - Animate with `RequestAnimationFrame` and time-based easing, not `DispatcherTimer` (uneven ~15.6 ms ticks look jerky).
+- Settings are one `SettingsWindow` with a page stack (`SettingsWindow.Page` = title, builder, validity); pages hold model objects, not indices. Changes made in the window go through `DockManager.DockChanged`; changes made on the dock itself (menu, drag, drop) call `DockWindow.OnItemsEdited`, which also refreshes the open settings pages.
+- Icon shifts (live reorder and the drop gap) are `ItemView.Shift/ShiftTarget`, eased in `StepMagnification`; `AlongRoom` reserves half a slot of transparent window padding for them.
+- `python` is only the Store stub on this machine; do scripted edits with the Edit tool or sed.
