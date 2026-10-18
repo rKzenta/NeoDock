@@ -1,7 +1,6 @@
 # CLAUDE.md
 
-NeoDock: a Windows-only reimplementation of Winstep NeXuS docks in C# / Avalonia,
-published as NativeAOT. See `PLAN.md` for scope, findings and milestone status —
+NeoDock: a Windows-only dock launcher in C# / Avalonia, published as NativeAOT. See `PLAN.md` for scope, findings and milestone status —
 keep it updated as work progresses.
 
 ## Conventions
@@ -12,7 +11,7 @@ keep it updated as work progresses.
 
 ## Layout
 
-- `src/NeoDock.Core` — platform-agnostic models, JSON config, interfaces, registry importer.
+- `src/NeoDock.Core` — platform-agnostic models, JSON config, interfaces.
 - `src/NeoDock.Platform.Windows` — Win32 implementations of the Core interfaces.
 - `src/NeoDock.App` — Avalonia UI (WinExe, NativeAOT): `DockManager` (docks, config, settings window), `DockWindow` (one per dock), `SettingsWindow` + `Settings/` pages (breadcrumb navigation), `IconImages`.
 
@@ -34,12 +33,10 @@ keep it updated as work progresses.
 
 ## Config
 
-- `NeoDock.App.exe --config <path>` uses a scratch config file (no Winstep import) for testing.
+- `NeoDock.App.exe --config <path>` uses a scratch config file for testing.
 - Docks identify their monitor by GDI device name (`MonitorDevice`), falling back to `MonitorIndex`.
 
 - Stored at `%AppData%\NeoDock\config.json` (`ConfigStore`).
-- On first run, if absent, import from `HKCU\Software\WinSTEP2000\WorkSHELF\Docks`
-  (`WinstepImporter`); only Type-1 items are imported.
 
 ## Environment
 
