@@ -28,7 +28,8 @@ keep it updated as work progresses.
 - No runtime reflection. JSON goes through the source-generated `ConfigJsonContext`
   (register every serialized type there).
 - Use compiled bindings (`AvaloniaUseCompiledBindingsByDefault`); set `x:DataType` in XAML.
-- Win32 via `LibraryImport`/P/Invoke only; no reflection-based COM.
+- Win32 via source-generated `[LibraryImport]` (partial methods), never `[DllImport]`; no reflection-based COM.
+  Keep interop structs blittable: use `ushort` instead of `char` in struct fields, `[return: MarshalAs(UnmanagedType.Bool)]` on BOOL returns.
 - The publish must stay free of trim/AOT warnings.
 
 ## Config

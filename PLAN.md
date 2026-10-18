@@ -31,7 +31,7 @@ Solution `NeoDock.slnx`, three projects:
   transparent window per dock, item controls, context menus, dialogs, animations.
 
 AOT constraints: source-generated `System.Text.Json`, no reflection, compiled bindings,
-P/Invoke only (no reflection-based COM). Publish must be free of trim/AOT warnings.
+source-generated `LibraryImport` P/Invoke only (no reflection-based COM). Publish must be free of trim/AOT warnings.
 
 ## Milestones
 
