@@ -20,6 +20,18 @@ public sealed unsafe class Win32IconProvider : IIconProvider
         return _cache.GetOrAdd((key, sizePx), _ => Extract(item, sizePx));
     }
 
+    public int CountIcons(string file)
+    {
+        file = Environment.ExpandEnvironmentVariables(file).Trim('"');
+        if (!File.Exists(file)) return 0;
+        var n = PrivateExtractIconsW(file, 0, 0, 0, null, null, 0, 0);
+        return n == uint.MaxValue ? 0 : (int)n;
+    }
+
+    // Not cached: the icon picker renders each icon once.
+    public IconBitmap? GetIcon(string file, int index, int sizePx) =>
+        FromIconFile(Environment.ExpandEnvironmentVariables(file).Trim('"'), sizePx, index);
+
     private static IconBitmap? Extract(DockItem item, int size)
     {
         try
