@@ -1,0 +1,299 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using NeoDock.Core;
+using NeoDock.Core.Platform;
+
+namespace NeoDock.Platform.Windows;
+
+/// <summary>
+/// Extracts item icons through plain Win32 calls (AOT-safe, no COM interop classes).
+/// Resolution order: explicit icon path (including a .url file's IconFile=), then the
+/// shell icon of the target (which follows .lnk shortcuts and file associations).
+/// </summary>
+public sealed unsafe class Win32IconProvider : IIconProvider
+{
+    private readonly ConcurrentDictionary<(string Key, int Size), IconBitmap?> _cache = new();
+
+    public IconBitmap? GetIcon(DockItem item, int sizePx)
+    {
+        var key = $"{item.IconPath}|{item.Path}";
+        return _cache.GetOrAdd((key, sizePx), _ => Extract(item, sizePx));
+    }
+
+    private static IconBitmap? Extract(DockItem item, int size)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(item.IconPath))
+            {
+                var bmp = FromIconPath(Environment.ExpandEnvironmentVariables(item.IconPath).Trim('"'), size);
+                if (bmp != null) return bmp;
+            }
+
+            // Winstep stores some paths wrapped in quotes.
+            var path = Environment.ExpandEnvironmentVariables(item.Path).Trim('"');
+            if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+            {
+                var iconFile = ReadUrlIcon(path);
+                if (iconFile != null)
+                {
+                    var bmp = FromIconFile(iconFile.Value.File, size, iconFile.Value.Index);
+                    if (bmp != null) return bmp;
+                }
+            }
+
+            // Reading the resource directly scales the best icon; the shell lists pad small icons
+            // into the corner of the large sizes.
+            if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+            {
+                var bmp = FromIconFile(path, size);
+                if (bmp != null) return bmp;
+            }
+
+            return FromShell(path, size);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Icon file, .url shortcut or other shell item given as an explicit icon path.</summary>
+    private static IconBitmap? FromIconPath(string path, int size)
+    {
+        if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+        {
+            var iconFile = ReadUrlIcon(path);
+            return iconFile == null ? null : FromIconFile(iconFile.Value.File, size, iconFile.Value.Index);
+        }
+
+        return FromIconFile(path, size) ?? (File.Exists(path) ? FromShell(path, size) : null);
+    }
+
+    private static (string File, int Index)? ReadUrlIcon(string urlPath)
+    {
+        if (!File.Exists(urlPath)) return null;
+        string? file = null;
+        var index = 0;
+        var inShortcut = false;
+        foreach (var line in File.ReadLines(urlPath))
+        {
+            // Skip sections such as [InternetShortcut.A], which hold UTF-7 encoded duplicates.
+            if (line.StartsWith('[')) inShortcut = line.Trim().Equals("[InternetShortcut]", StringComparison.OrdinalIgnoreCase);
+            if (!inShortcut) continue;
+            if (line.StartsWith("IconFile=", StringComparison.OrdinalIgnoreCase))
+                file = line[9..].Trim();
+            else if (line.StartsWith("IconIndex=", StringComparison.OrdinalIgnoreCase))
+                int.TryParse(line[10..].Trim(), out index);
+        }
+
+        return string.IsNullOrEmpty(file) ? null : (file, index);
+    }
+
+    private static IconBitmap? FromIconFile(string file, int size, int index = 0)
+    {
+        // "path,index" form used by Windows resources.
+        var comma = file.LastIndexOf(',');
+        if (comma > 0 && int.TryParse(file[(comma + 1)..], out var parsed) && !File.Exists(file))
+        {
+            index = parsed;
+            file = file[..comma];
+        }
+
+        if (!File.Exists(file)) return null;
+
+        var icons = new nint[1];
+        var ids = new uint[1];
+        uint n;
+        fixed (nint* pIcons = icons)
+        fixed (uint* pIds = ids)
+        {
+            n = PrivateExtractIconsW(file, index, size, size, pIcons, pIds, 1, 0);
+        }
+
+        if (n == 0 || n == uint.MaxValue || icons[0] == 0) return null;
+        try { return ToBitmap(icons[0]); }
+        finally { DestroyIcon(icons[0]); }
+    }
+
+    private static IconBitmap? FromShell(string path, int size, int? forceList = null)
+    {
+        var info = new ShFileInfo();
+        var flags = SHGFI_SYSICONINDEX;
+        if (SHGetFileInfoW(path, 0, ref info, (uint)sizeof(ShFileInfo), flags) == 0) return null;
+
+        // 0=32px, 2=48px, 4=256px. Pick the smallest list that is not smaller than requested.
+        var list = forceList ?? (size <= 32 ? 0 : size <= 48 ? 2 : 4);
+        var iid = IidImageList;
+        if (SHGetImageList(list, ref iid, out var pList) != 0 || pList == null) return null;
+
+        try
+        {
+            // IImageList::GetIcon is vtable slot 10 (IUnknown 0-2, then Add..Remove 3-9).
+            var vtbl = *(nint**)pList;
+            var getIcon = (delegate* unmanaged[Stdcall]<void*, int, int, nint*, int>)vtbl[10];
+            nint hIcon;
+            if (getIcon(pList, info.iIcon, ILD_TRANSPARENT, &hIcon) != 0 || hIcon == 0) return null;
+            IconBitmap? bmp;
+            try { bmp = ToBitmap(hIcon); }
+            finally { DestroyIcon(hIcon); }
+
+            // Icons that only exist in small sizes are drawn into a corner of the 256 px list.
+            if (list == 4 && bmp != null && OnlyTopLeftOpaque(bmp, 48)) return FromShell(path, size, 2);
+            return bmp;
+        }
+        finally
+        {
+            ((delegate* unmanaged[Stdcall]<void*, uint>)(*(nint**)pList)[2])(pList);
+        }
+    }
+
+    private static bool OnlyTopLeftOpaque(IconBitmap bmp, int corner)
+    {
+        if (bmp.Width <= corner || bmp.Height <= corner) return false;
+        for (var y = 0; y < bmp.Height; y++)
+        {
+            for (var x = y < corner ? corner : 0; x < bmp.Width; x++)
+            {
+                if (bmp.Pixels[(y * bmp.Width + x) * 4 + 3] != 0) return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static IconBitmap? ToBitmap(nint hIcon)
+    {
+        if (!GetIconInfo(hIcon, out var ii)) return null;
+        try
+        {
+            if (ii.hbmColor == 0) return null;
+            var bm = new Bitmap();
+            GetObjectW(ii.hbmColor, sizeof(Bitmap), &bm);
+            int w = bm.bmWidth, h = bm.bmHeight;
+            if (w <= 0 || h <= 0) return null;
+
+            var pixels = new byte[w * h * 4];
+            var hdc = GetDC(0);
+            try
+            {
+                var bi = new BitmapInfoHeader
+                {
+                    biSize = (uint)sizeof(BitmapInfoHeader), biWidth = w, biHeight = -h, // top-down
+                    biPlanes = 1, biBitCount = 32,
+                };
+                fixed (byte* p = pixels)
+                {
+                    GetDIBits(hdc, ii.hbmColor, 0, (uint)h, p, &bi, 0);
+                }
+
+                // Icons without an alpha channel carry transparency in the monochrome mask.
+                var hasAlpha = false;
+                for (var i = 3; i < pixels.Length; i += 4)
+                {
+                    if (pixels[i] != 0) { hasAlpha = true; break; }
+                }
+
+                if (!hasAlpha && ii.hbmMask != 0)
+                {
+                    var mask = new byte[w * h * 4];
+                    fixed (byte* p = mask)
+                    {
+                        GetDIBits(hdc, ii.hbmMask, 0, (uint)h, p, &bi, 0);
+                    }
+
+                    for (var i = 0; i < pixels.Length; i += 4)
+                        pixels[i + 3] = (byte)(mask[i] == 0 ? 255 : 0);
+                }
+            }
+            finally
+            {
+                ReleaseDC(0, hdc);
+            }
+
+            return new IconBitmap { Width = w, Height = h, Pixels = pixels };
+        }
+        finally
+        {
+            if (ii.hbmColor != 0) DeleteObject(ii.hbmColor);
+            if (ii.hbmMask != 0) DeleteObject(ii.hbmMask);
+        }
+    }
+
+    // ---- Win32 ----
+
+    private const uint SHGFI_SYSICONINDEX = 0x4000;
+    private const int ILD_TRANSPARENT = 1;
+    private static readonly Guid IidImageList = new("46EB5926-582E-4017-9FDF-E8998DAA0950");
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IconInfo
+    {
+        public int fIcon;
+        public uint xHotspot, yHotspot;
+        public nint hbmMask, hbmColor;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Bitmap
+    {
+        public int bmType, bmWidth, bmHeight, bmWidthBytes;
+        public ushort bmPlanes, bmBitsPixel;
+        public nint bmBits;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfoHeader
+    {
+        public uint biSize;
+        public int biWidth, biHeight;
+        public ushort biPlanes, biBitCount;
+        public uint biCompression, biSizeImage;
+        public int biXPelsPerMeter, biYPelsPerMeter;
+        public uint biClrUsed, biClrImportant;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ShFileInfo
+    {
+        public nint hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        public fixed char szDisplayName[260];
+        public fixed char szTypeName[80];
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint PrivateExtractIconsW(string file, int index, int cx, int cy,
+        nint* icons, uint* ids, uint count, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(nint hIcon);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetIconInfo(nint hIcon, out IconInfo info);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetDC(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern int ReleaseDC(nint hwnd, nint hdc);
+
+    [DllImport("gdi32.dll")]
+    private static extern int GetObjectW(nint h, int cb, void* p);
+
+    [DllImport("gdi32.dll")]
+    private static extern int GetDIBits(nint hdc, nint hbm, uint start, uint lines, void* bits,
+        BitmapInfoHeader* bmi, uint usage);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(nint h);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint SHGetFileInfoW(string path, uint attrs, ref ShFileInfo info, uint cb, uint flags);
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetImageList(int list, ref Guid iid, out void* ppv);
+}

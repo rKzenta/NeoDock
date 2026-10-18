@@ -1,0 +1,127 @@
+using System.Runtime.InteropServices;
+
+namespace NeoDock.Platform.Windows;
+
+public static class NativeWindow
+{
+    private const uint SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+
+    /// <summary>
+    /// Moves a window to exact virtual-desktop pixels. Used instead of Avalonia's Position,
+    /// which ends up pulling reserved (app bar) windows back into the monitor work area.
+    /// </summary>
+    public static void Move(nint hwnd, int x, int y) =>
+        SetWindowPos(hwnd, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    private const uint SWP_NOMOVE = 0x2;
+    private static readonly nint HWND_BOTTOM = 1, HWND_TOPMOST = -1;
+
+    /// <summary>Global pointer position in virtual-desktop pixels (works while another window covers the dock).</summary>
+    public static bool TryGetCursor(out int x, out int y)
+    {
+        var ok = GetCursorPos(out var p);
+        x = p.X;
+        y = p.Y;
+        return ok;
+    }
+
+    public static void Raise(nint hwnd) =>
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+
+    /// <summary>
+    /// Drops the window beneath every other top-level window (above the desktop). HWND_BOTTOM also
+    /// clears topmost; going through HWND_NOTOPMOST first would flash the dock above normal windows.
+    /// </summary>
+    public static void Lower(nint hwnd) =>
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+
+    private const int GWL_EXSTYLE = -20;
+    private const int GWLP_HWNDPARENT = -8;
+    private const nint WS_EX_TOPMOST = 0x8, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TOOLWINDOW = 0x80;
+
+    public static bool IsTopmost(nint hwnd) => (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+
+    /// <summary>
+    /// Clicks no longer activate the window, so Windows cannot raise it behind our back. Avalonia hides
+    /// the taskbar button by parenting every window to one shared hidden owner, and owned windows of the
+    /// same owner change z-order together; dropping the owner and using WS_EX_TOOLWINDOW keeps the
+    /// button hidden while letting each dock be raised alone.
+    /// </summary>
+    public static void MakeDockWindow(nint hwnd)
+    {
+        SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE,
+            GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+    }
+
+    /// <summary>
+    /// Activating a window (a dock, or a menu popup owned by it) makes it the owner of a "Default IME"
+    /// window, and an owner with that window silently ignores HWND_TOPMOST: SetWindowPos succeeds but the
+    /// dock never comes to the front again. Call before any window is shown; costs CJK IME input only.
+    /// </summary>
+    public static void DisableImeForThread() => ImmDisableIME(0);
+
+    [DllImport("imm32.dll")]
+    private static extern bool ImmDisableIME(uint threadId);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetWindowLongPtrW(nint hwnd, int index);
+
+    [DllImport("user32.dll")]
+    private static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
+
+    public static bool IsMouseButtonDown() =>
+        (((ushort)GetAsyncKeyState(0x01) | (ushort)GetAsyncKeyState(0x02) | (ushort)GetAsyncKeyState(0x04)) & 0x8000) != 0;
+
+    /// <summary>True when the top-level window under the point belongs to this process.</summary>
+    public static bool IsOwnWindowAt(int x, int y)
+    {
+        var hwnd = WindowFromPoint(new Pt { X = x, Y = y });
+        if (hwnd == 0) return false;
+        GetWindowThreadProcessId(hwnd, out var pid);
+        return pid == (uint)Environment.ProcessId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Pt { public int X, Y; }
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    private static extern nint WindowFromPoint(Pt p);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out Pt p);
+
+    /// <summary>GDI device name (e.g. \\.\DISPLAY2) of a monitor; stable across enumeration order changes.</summary>
+    public static string? GetMonitorDeviceName(nint hmonitor)
+    {
+        var info = new MonitorInfoEx { cbSize = (uint)System.Runtime.CompilerServices.Unsafe.SizeOf<MonitorInfoEx>() };
+        if (!GetMonitorInfoW(hmonitor, ref info)) return null;
+        ReadOnlySpan<char> name = MemoryMarshal.Cast<ushort, char>(info.szDevice);
+        var end = name.IndexOf('\0');
+        return (end < 0 ? name : name[..end]).ToString();
+    }
+
+    [System.Runtime.CompilerServices.InlineArray(32)]
+    private struct DeviceName { private ushort _c; } // ushort, not char: a char field makes the marshaller copy the struct field-by-field
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfoEx
+    {
+        public uint cbSize;
+        public int l1, t1, r1, b1, l2, t2, r2, b2;
+        public uint flags;
+        public DeviceName szDevice;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetMonitorInfoW(nint hmonitor, ref MonitorInfoEx info);
+}
