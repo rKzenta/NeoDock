@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using NeoDock.Core;
 using NeoDock.Core.Platform;
@@ -5,7 +6,7 @@ using NeoDock.Core.Platform;
 namespace NeoDock.Platform.Windows;
 
 /// <summary>Reserves a screen edge through the shell AppBar API (SHAppBarMessage).</summary>
-public sealed class AppBarReserver : IScreenReserver
+public sealed partial class AppBarReserver : IScreenReserver
 {
     private const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_QUERYPOS = 2, ABM_SETPOS = 3;
 
@@ -13,7 +14,7 @@ public sealed class AppBarReserver : IScreenReserver
 
     public Rect Reserve(IntPtr windowHandle, Edge edge, Rect monitorRect, int thicknessPx)
     {
-        var data = new AppBarData { cbSize = (uint)Marshal.SizeOf<AppBarData>(), hWnd = windowHandle };
+        var data = new AppBarData { cbSize = (uint)Unsafe.SizeOf<AppBarData>(), hWnd = windowHandle };
         if (_registered.Add(windowHandle)) SHAppBarMessage(ABM_NEW, ref data);
 
         data.uEdge = edge switch { Edge.Left => 0u, Edge.Top => 1u, Edge.Right => 2u, _ => 3u };
@@ -40,7 +41,7 @@ public sealed class AppBarReserver : IScreenReserver
     public void Release(IntPtr windowHandle)
     {
         if (!_registered.Remove(windowHandle)) return;
-        var data = new AppBarData { cbSize = (uint)Marshal.SizeOf<AppBarData>(), hWnd = windowHandle };
+        var data = new AppBarData { cbSize = (uint)Unsafe.SizeOf<AppBarData>(), hWnd = windowHandle };
         SHAppBarMessage(ABM_REMOVE, ref data);
     }
 
@@ -57,6 +58,6 @@ public sealed class AppBarReserver : IScreenReserver
         public nint lParam;
     }
 
-    [DllImport("shell32.dll")]
-    private static extern nuint SHAppBarMessage(uint msg, ref AppBarData data);
+    [LibraryImport("shell32.dll")]
+    private static partial nuint SHAppBarMessage(uint msg, ref AppBarData data);
 }

@@ -9,7 +9,7 @@ namespace NeoDock.Platform.Windows;
 /// vtable slot (like the image list in <see cref="Win32IconProvider"/>), so no COM interop classes are
 /// needed under NativeAOT.
 /// </summary>
-public sealed unsafe class Win32ShortcutResolver : IShortcutResolver
+public sealed unsafe partial class Win32ShortcutResolver : IShortcutResolver
 {
     private const int BufferChars = 1024;
     private const int SlgpRawPath = 4;
@@ -218,21 +218,21 @@ public sealed unsafe class Win32ShortcutResolver : IShortcutResolver
         }
     }
 
-    [DllImport("ole32.dll")]
-    private static extern int CoInitializeEx(nint reserved, uint coInit);
+    [LibraryImport("ole32.dll")]
+    private static partial int CoInitializeEx(nint reserved, uint coInit);
 
-    [DllImport("ole32.dll")]
-    private static extern int CoCreateInstance(Guid* clsid, nint outer, uint context, Guid* iid, void** result);
+    [LibraryImport("ole32.dll")]
+    private static partial int CoCreateInstance(Guid* clsid, nint outer, uint context, Guid* iid, void** result);
 
-    [DllImport("ole32.dll")]
-    private static extern void CoTaskMemFree(void* p);
+    [LibraryImport("ole32.dll")]
+    private static partial void CoTaskMemFree(void* p);
 
-    [DllImport("shell32.dll")]
-    private static extern int SHGetNameFromIDList(void* pidl, uint sigdn, char** name);
+    [LibraryImport("shell32.dll")]
+    private static partial int SHGetNameFromIDList(void* pidl, uint sigdn, char** name);
 
-    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    private static extern uint MsiGetShortcutTargetW(string shortcut, char* product, char* feature, char* component);
+    [LibraryImport("msi.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint MsiGetShortcutTargetW(string shortcut, char* product, char* feature, char* component);
 
-    [DllImport("msi.dll")]
-    private static extern int MsiGetComponentPathW(char* product, char* component, char* path, uint* len);
+    [LibraryImport("msi.dll")]
+    private static partial int MsiGetComponentPathW(char* product, char* component, char* path, uint* len);
 }

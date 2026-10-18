@@ -10,7 +10,7 @@ namespace NeoDock.Platform.Windows;
 /// Resolution order: explicit icon path (including a .url file's IconFile=), then the
 /// shell icon of the target (which follows .lnk shortcuts and file associations).
 /// </summary>
-public sealed unsafe class Win32IconProvider : IIconProvider
+public sealed unsafe partial class Win32IconProvider : IIconProvider
 {
     private readonly ConcurrentDictionary<(string Key, int Size), IconBitmap?> _cache = new();
 
@@ -260,14 +260,14 @@ public sealed unsafe class Win32IconProvider : IIconProvider
     private const uint SHGFI_SYSICONINDEX = 0x4000;
     private const uint SHGFI_PIDL = 0x8;
 
-    [DllImport("shell32.dll", EntryPoint = "SHGetFileInfoW")]
-    private static extern nint SHGetFileInfoPidl(void* pidl, uint attrs, ref ShFileInfo info, uint cb, uint flags);
+    [LibraryImport("shell32.dll", EntryPoint = "SHGetFileInfoW")]
+    private static partial nint SHGetFileInfoPidl(void* pidl, uint attrs, ref ShFileInfo info, uint cb, uint flags);
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern int SHParseDisplayName(string name, nint bindCtx, void** pidl, uint attrsIn, uint* attrsOut);
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SHParseDisplayName(string name, nint bindCtx, void** pidl, uint attrsIn, uint* attrsOut);
 
-    [DllImport("ole32.dll")]
-    private static extern void CoTaskMemFree(void* p);
+    [LibraryImport("ole32.dll")]
+    private static partial void CoTaskMemFree(void* p);
     private const int ILD_TRANSPARENT = 1;
     private static readonly Guid IidImageList = new("46EB5926-582E-4017-9FDF-E8998DAA0950");
 
@@ -304,45 +304,48 @@ public sealed unsafe class Win32IconProvider : IIconProvider
         public nint hIcon;
         public int iIcon;
         public uint dwAttributes;
-        public fixed char szDisplayName[260];
-        public fixed char szTypeName[80];
+        public fixed ushort szDisplayName[260]; // ushort, not char: keeps the struct blittable for LibraryImport
+        public fixed ushort szTypeName[80];
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern uint PrivateExtractIconsW(string file, int index, int cx, int cy,
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint PrivateExtractIconsW(string file, int index, int cx, int cy,
         nint* icons, uint* ids, uint count, uint flags);
 
-    [DllImport("user32.dll")]
-    private static extern bool DestroyIcon(nint hIcon);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DestroyIcon(nint hIcon);
 
-    [DllImport("user32.dll")]
-    private static extern bool GetIconInfo(nint hIcon, out IconInfo info);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetIconInfo(nint hIcon, out IconInfo info);
 
-    [DllImport("user32.dll")]
-    private static extern nint GetDC(nint hwnd);
+    [LibraryImport("user32.dll")]
+    private static partial nint GetDC(nint hwnd);
 
-    [DllImport("user32.dll")]
-    private static extern int ReleaseDC(nint hwnd, nint hdc);
+    [LibraryImport("user32.dll")]
+    private static partial int ReleaseDC(nint hwnd, nint hdc);
 
-    [DllImport("gdi32.dll")]
-    private static extern int GetObjectW(nint h, int cb, void* p);
+    [LibraryImport("gdi32.dll")]
+    private static partial int GetObjectW(nint h, int cb, void* p);
 
-    [DllImport("gdi32.dll")]
-    private static extern int GetDIBits(nint hdc, nint hbm, uint start, uint lines, void* bits,
+    [LibraryImport("gdi32.dll")]
+    private static partial int GetDIBits(nint hdc, nint hbm, uint start, uint lines, void* bits,
         BitmapInfoHeader* bmi, uint usage);
 
-    [DllImport("gdi32.dll")]
-    private static extern bool DeleteObject(nint h);
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeleteObject(nint h);
 
     private const uint AssocfIsProtocol = 0x1000;
     private const int AssocstrDefaultIcon = 15;
 
-    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
-    private static extern int AssocQueryStringW(uint flags, int str, string assoc, string? extra, char* output, uint* len);
+    [LibraryImport("shlwapi.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int AssocQueryStringW(uint flags, int str, string assoc, string? extra, char* output, uint* len);
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern nint SHGetFileInfoW(string path, uint attrs, ref ShFileInfo info, uint cb, uint flags);
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint SHGetFileInfoW(string path, uint attrs, ref ShFileInfo info, uint cb, uint flags);
 
-    [DllImport("shell32.dll")]
-    private static extern int SHGetImageList(int list, ref Guid iid, out void* ppv);
+    [LibraryImport("shell32.dll")]
+    private static partial int SHGetImageList(int list, ref Guid iid, out void* ppv);
 }

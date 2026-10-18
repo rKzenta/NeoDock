@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace NeoDock.Platform.Windows;
 
-public static class NativeWindow
+public static partial class NativeWindow
 {
     private const uint SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
 
@@ -70,14 +70,15 @@ public static class NativeWindow
     /// </summary>
     public static void DisableImeForThread() => ImmDisableIME(0);
 
-    [DllImport("imm32.dll")]
-    private static extern bool ImmDisableIME(uint threadId);
+    [LibraryImport("imm32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ImmDisableIME(uint threadId);
 
-    [DllImport("user32.dll")]
-    private static extern nint GetWindowLongPtrW(nint hwnd, int index);
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindowLongPtrW(nint hwnd, int index);
 
-    [DllImport("user32.dll")]
-    private static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
+    [LibraryImport("user32.dll")]
+    private static partial nint SetWindowLongPtrW(nint hwnd, int index, nint value);
 
     public static bool IsMouseButtonDown() =>
         (((ushort)GetAsyncKeyState(0x01) | (ushort)GetAsyncKeyState(0x02) | (ushort)GetAsyncKeyState(0x04)) & 0x8000) != 0;
@@ -94,17 +95,18 @@ public static class NativeWindow
     [StructLayout(LayoutKind.Sequential)]
     private struct Pt { public int X, Y; }
 
-    [DllImport("user32.dll")]
-    private static extern short GetAsyncKeyState(int vKey);
+    [LibraryImport("user32.dll")]
+    private static partial short GetAsyncKeyState(int vKey);
 
-    [DllImport("user32.dll")]
-    private static extern nint WindowFromPoint(Pt p);
+    [LibraryImport("user32.dll")]
+    private static partial nint WindowFromPoint(Pt p);
 
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint hwnd, out uint pid);
 
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out Pt p);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out Pt p);
 
     /// <summary>GDI device name (e.g. \\.\DISPLAY2) of a monitor; stable across enumeration order changes.</summary>
     public static string? GetMonitorDeviceName(nint hmonitor)
@@ -128,9 +130,11 @@ public static class NativeWindow
         public DeviceName szDevice;
     }
 
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern bool GetMonitorInfoW(nint hmonitor, ref MonitorInfoEx info);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetMonitorInfoW(nint hmonitor, ref MonitorInfoEx info);
 }
