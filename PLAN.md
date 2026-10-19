@@ -13,7 +13,7 @@ In scope:
 - Adjustable icon size and icon transparency.
 - Activation animation: icon blinks or bounces when launched.
 
-Out of scope (may be discussed later): tabs, skins/backgrounds/reflections,
+Out of scope (may be discussed later): hotkeys (dropped by the user), tabs, skins/backgrounds/reflections,
 internal commands, applets, non-Windows platforms.
 
 Decisions confirmed with the user: docks only · launchers only · JSON config in
@@ -40,10 +40,10 @@ source-generated `LibraryImport` P/Invoke only (no reflection-based COM). Publis
 | 1 | Solution scaffold + NativeAOT publish pipeline | Done (AOT exe 19 MB, warning-free, runs) |
 | 2 | Config model, JSON store; monitor + alignment placement | Done (alignment stored as center %) |
 | 3 | Dock renders items with real icons on the right monitor/edge | Done and verified by screenshot (real icons incl. quoted paths) |
-| 4 | Launching verified for `.exe`/`.lnk`/`.url` incl. args/workdir | `.exe` with args verified (Notepad opened win.ini); `.lnk`/`.url` not tested |
+| 4 | Launching verified for `.exe`/`.lnk`/`.url` incl. args/workdir | Done; `.exe` with args, `.lnk` and `.url` verified (the latter two also by the user) |
 | 5 | Multi-dock / multi-monitor placement, AppBar reservation, auto-hide | Reservation verified (work area shrinks exactly by dock thickness on all 4 edges, restored on exit); auto-hide replaced by below-windows layering with edge-touch raise; layering, multi-monitor placement and edge triggers verified by the user |
 | 6 | Context menu + add/edit/remove/reorder, per-dock settings | Done; settings window, drag-to-reorder (persisted) and tray menu implemented; settings window verified visually |
-| 7 | Bounce / blink activation animation | Bounce verified by screenshot mid-animation; blink untested |
+| 7 | Bounce / blink activation animation | Bounce and Blink verified by the user; Blink now flashes the icon white instead of dimming it (awaiting user verification) |
 | 8 | Unified settings window with breadcrumbs (Docks › Dock › Items › Item), add/remove docks at runtime (`DockManager`) | Implemented, debug build 0 warnings; awaiting user verification |
 | 9 | Live drag-to-reorder on the dock (icon follows pointer, neighbours slide aside) | Implemented; awaiting user verification |
 | 10 | Drop files from Explorer onto a dock: inserted at the drop slot, then the item editor opens | Implemented; awaiting user verification |
@@ -83,3 +83,4 @@ source-generated `LibraryImport` P/Invoke only (no reflection-based COM). Publis
 - 2026-10-18 (feedback round 4): an empty dock shows a "+" placeholder (rounded dark box, tooltip, click opens the dock's Items page) that disappears with the first item and returns when the last is removed (it is part of `Rebuild`). Items launch only when the left button is released over the icon: pressing, leaving the icon and releasing cancels (matters on Locked docks and for moves under the drag threshold). Debug build: 0 warnings; AOT republish pending the user closing the running exe.
 - 2026-10-19 (milestone 12, item kinds): `DockItem.Kind` (`Program` = 0 so legacy items are unchanged, `File`, `Link`) plus `RunAsAdmin`. `Win32ShortcutResolver` reads `.lnk` through `IShellLinkW`/`IPersistFile`/`IShellLinkDataList` vtable slots (raw target path, arguments, working dir, icon location, run-as-admin flag, advertised MSI targets, non-file-system targets as `shell:` names) and `.url` through the shared `UrlShortcutFile` parser (`file:` URLs become File items). `DockManager.CreateItem` resolves dropped/added shortcuts; existing shortcut items are NOT migrated automatically: ItemPage has "Convert to standalone item" and ItemsPage "Convert shortcuts" (keeps the item's own label/icon). Launcher applies args/workdir/`runas` to programs only. Link icons come from the protocol handler (`AssocQueryStringW`), `shell:` names are parsed to a PIDL for the icon. Known gap: an advertised MSI shortcut whose key path is a data file (the WSL Start-menu entries) resolves to that file.
 - 2026-10-19: Removed the registry import and the legacy name migration; NeoDock owns its config and a fresh install starts with one "Bottom dock".
+- 2026-10-19: Hotkeys dropped from the scope (`DockItem.Hotkey` removed). Blink now fades a white silhouette of the icon (`ItemView._flash`, opacity mask from the icon bitmap) over it three times instead of dimming; the image and the overlay share one transformed panel. Display-change re-reservation stays unverified (docks do not reserve space by default); a dock whose monitor is gone falls back to the same index / last monitor.
