@@ -21,7 +21,7 @@ keep it updated as work progresses.
 - NativeAOT publish needs the MSVC environment. From PowerShell run:
   `cmd.exe /c "D:\User\repos\NeoDock\publish-aot.bat"`
   (Git Bash mangles `cmd /c`; the "vswhere.exe is not recognized" line from `vcvars64` is harmless.)
-- Output: `src/NeoDock.App/bin/x64/Release/net10.0-windows/win-x64/publish/NeoDock.App.exe`.
+- Output: `src/NeoDock.App/bin/x64/Release/net10.0-windows/win-x64/publish/NeoDock.exe`.
 
 ## AOT rules
 
@@ -34,7 +34,7 @@ keep it updated as work progresses.
 
 ## Config
 
-- `NeoDock.App.exe --config <path>` uses a scratch config file for testing.
+- `NeoDock.exe --config <path>` (also skips the single-instance guard) uses a scratch config file for testing.
 - Docks identify their monitor by GDI device name (`MonitorDevice`), falling back to `MonitorIndex`.
 
 - Stored at `%AppData%\NeoDock\config.json` (`ConfigStore`).
@@ -71,3 +71,17 @@ keep it updated as work progresses.
 - Item kinds: `DockItemKind.Program` is 0 on purpose (items saved before kinds existed deserialize as Program and still launch through a `.lnk`/`.url` path). Shortcuts are turned into standalone items only on drop/add (`DockManager.CreateItem`) or by the manual Convert buttons, never silently on load.
 - Icon path form `file,index` is the ordinal passed to `PrivateExtractIconsW` (negative = resource ID); `IIconProvider.CountIcons` uses the same call with no buffer. `IconPickerPage` fills its grid in `Dispatcher` background batches because shell32/imageres hold hundreds of icons.
 - `Win32ShortcutResolver` calls `IShellLinkW` by vtable slot (GetPath 3, GetIDList 4, GetDescription 6, GetWorkingDirectory 8, GetArguments 10, GetIconLocation 16; `IShellLinkDataList.GetFlags` 6). Read the path with `SLGP_RAWPATH` so `%VARS%` stay portable and expand only when launching.
+
+## Installer and versioning
+
+- The MSI must list every file of the AOT publish folder (exe + `libSkiaSharp.dll`, `libHarfBuzzSharp.dll`, `av_libglesv2.dll`); without them the app dies in Skia init.
+- Per-user WiX v5 MSI in `installer/NeoDock.Installer`: `dotnet build installer/NeoDock.Installer -c Release` (publishes the AOT exe itself,
+  needs the MSVC environment via `vcvars64`) -> `installer/NeoDock.Installer/bin/Release/NeoDock.msi`. Installs to `%LocalAppData%\Programs\NeoDock`, no UAC, no wizard.
+- The version lives only in the root `Directory.Build.props` (`<Version>`); the MSI takes it from the exe. To release, change one of the first three numbers.
+  The `UpgradeCode` and the component GUID in `Package.wxs` must never change. The settings window footer shows the version.
+- Release: bump `Directory.Build.props`, commit, then `git tag vX.Y.Z` and `git push Github master vX.Y.Z`. `.github/workflows/release.yml` builds the MSI on a
+  Windows runner and creates the GitHub release (`NeoDock-X.Y.Z.msi`, generated notes); it fails if the tag differs from the file version.
+  Run it by hand (Actions → Release → Run workflow) for a dry run that only keeps the MSI as an artifact. `vcvars64` is found via vswhere (local and CI).
+- Autostart split: the MSI owns the `HKCU\...\Run` value `NeoDock` (so uninstall removes it); the app's checkbox only flips
+  `...\Explorer\StartupApproved\Run` (the Task Manager switch), so updates keep the user's choice. Uninstall (not update) also deletes `%AppData%\NeoDock`.
+- Single instance: named mutex `Local\NeoDock.Instance`; a second launch signals `Local\NeoDock.ShowSettings`, which opens the settings window of the running one.
