@@ -36,12 +36,13 @@ public partial class App : Application
             if (isNew && config.Docks.Count == 0)
                 config.Docks.Add(new DockConfig { Name = "Bottom dock" });
 
-            _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(), new Win32ShortcutResolver(), new AppBarReserver());
+            _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(), new Win32ShortcutResolver(), new AppBarReserver(), new RegistryAutoStart());
             _manager.Start();
             foreach (var window in _manager.Windows)
                 window.Show();
 
             SetUpTrayIcon(desktop);
+            SingleInstance.Listen(() => Avalonia.Threading.Dispatcher.UIThread.Post(() => _manager.ShowSettings()));
         }
 
         base.OnFrameworkInitializationCompleted();

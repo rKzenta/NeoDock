@@ -70,6 +70,13 @@ public static partial class NativeWindow
     /// </summary>
     public static void DisableImeForThread() => ImmDisableIME(0);
 
+    /// <summary>Called by a second instance so the running one may bring its window to the front.</summary>
+    public static void AllowAnyForeground() => AllowSetForegroundWindow(-1);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AllowSetForegroundWindow(int processId);
+
     [LibraryImport("imm32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ImmDisableIME(uint threadId);

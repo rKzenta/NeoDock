@@ -17,7 +17,7 @@ public sealed class DockManager
     private readonly List<DockWindow> _windows = [];
     private SettingsWindow? _settings;
 
-    public DockManager(AppConfig config, ConfigStore store, IIconProvider icons, ILauncher launcher, IShortcutResolver shortcuts, IScreenReserver reserver)
+    public DockManager(AppConfig config, ConfigStore store, IIconProvider icons, ILauncher launcher, IShortcutResolver shortcuts, IScreenReserver reserver, IAutoStart autoStart)
     {
         Config = config;
         _store = store;
@@ -25,10 +25,12 @@ public sealed class DockManager
         _launcher = launcher;
         _shortcuts = shortcuts;
         _reserver = reserver;
+        AutoStart = autoStart;
     }
 
     public AppConfig Config { get; }
     public IIconProvider Icons { get; }
+    public IAutoStart AutoStart { get; }
     public IReadOnlyList<DockWindow> Windows => _windows;
 
     /// <summary>Raised after a dock was added or removed (the tray menu lists them).</summary>

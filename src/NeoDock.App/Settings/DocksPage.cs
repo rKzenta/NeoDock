@@ -69,6 +69,9 @@ internal static class DocksPage
             var dock = manager.AddDock();
             w.Push(DockPage.Create(w, dock));
         }));
+
+        p.Children.Add(SettingsControls.Heading("General"));
+        p.Children.Add(SettingsControls.Check("Start NeoDock with Windows", manager.AutoStart.IsEnabled, manager.AutoStart.SetEnabled, () => { }));
         return p;
     }
 }
