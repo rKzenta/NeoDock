@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # Dry run: builds the MSI and keeps it as a workflow artifact, no release is created.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if (-not $version) { throw 'No <Version> in Directory.Build.props' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match Directory.Build.props version $version"
+          }
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build MSI
+        run: dotnet build installer/NeoDock.Installer -c Release
+
+      - name: Name the installer
+        shell: pwsh
+        run: Copy-Item installer/NeoDock.Installer/bin/Release/NeoDock.msi "NeoDock-${{ steps.version.outputs.value }}.msi"
+
+      - name: Keep the MSI (dry run)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeoDock-${{ steps.version.outputs.value }}.msi
+          path: NeoDock-${{ steps.version.outputs.value }}.msi
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME "NeoDock-${{ steps.version.outputs.value }}.msi" --title "NeoDock ${{ steps.version.outputs.value }}" --generate-notes
