@@ -36,6 +36,16 @@ public sealed class SettingsWindow : Window
         var root = new DockPanel();
         DockPanel.SetDock(_crumbs, Dock.Top);
         root.Children.Add(_crumbs);
+
+        var footer = new TextBlock
+        {
+            Text = $"NeoDock {typeof(App).Assembly.GetName().Version!.ToString(3)}",
+            Opacity = 0.6,
+            FontSize = 12,
+            Margin = new Thickness(16, 4, 16, 8),
+        };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        root.Children.Add(footer);
         root.Children.Add(_body);
         Content = root;
 
