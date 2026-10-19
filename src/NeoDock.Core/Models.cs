@@ -43,7 +43,6 @@ public sealed class DockItem
     public string? IconPath { get; set; }
     public string? WorkingDirectory { get; set; }
     public string? Arguments { get; set; }
-    public string? Hotkey { get; set; }
 }
 
 public sealed class DockConfig
