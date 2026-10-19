@@ -709,6 +709,7 @@ public sealed class DockWindow : Window
     {
         private readonly DockWindow _owner;
         private readonly Image _image;
+        private readonly Border _flash;
         private readonly TranslateTransform _translate = new();
         private readonly ScaleTransform _scale = new();
         private readonly TranslateTransform _shift = new();
@@ -752,14 +753,32 @@ public sealed class DockWindow : Window
                 Width = size,
                 Height = size,
                 Opacity = owner._config.IconAlpha / 255.0,
-                RenderTransformOrigin = origin,
-                RenderTransform = new TransformGroup { Children = { _scale, _translate, _shift } },
             };
             RenderOptions.SetBitmapInterpolationMode(_image, BitmapInterpolationMode.HighQuality);
             // Rasterize at the magnified size so the enlarged icon stays sharp.
             _image.Source = IconImages.Load(owner._manager.Icons, item, (int)Math.Ceiling(size * owner.Magnification));
 
-            var host = new Border { Background = Brushes.Transparent, Child = _image };
+            // White silhouette of the icon, faded in by Blink; shares the image's transforms via the parent panel.
+            _flash = new Border
+            {
+                Width = size,
+                Height = size,
+                Background = Brushes.White,
+                Opacity = 0,
+                IsHitTestVisible = false,
+            };
+            if (_image.Source is IImageBrushSource brushSource)
+            {
+                _flash.OpacityMask = new ImageBrush(brushSource) { Stretch = Stretch.Uniform };
+            }
+
+            var art = new Panel
+            {
+                RenderTransformOrigin = origin,
+                RenderTransform = new TransformGroup { Children = { _scale, _translate, _shift } },
+                Children = { _image, _flash },
+            };
+            var host = new Border { Background = Brushes.Transparent, Child = art };
             ToolTip.SetTip(host, item.Label);
             // Show the name beside the icon, clear of its magnified size, on the side away from the edge.
             ToolTip.SetPlacement(host, owner._config.Edge switch
@@ -857,6 +876,7 @@ public sealed class DockWindow : Window
                     _timer!.Stop();
                     _translate.X = _translate.Y = 0;
                     _image.Opacity = baseAlpha;
+                    _flash.Opacity = 0;
                     return;
                 }
 
@@ -869,9 +889,9 @@ public sealed class DockWindow : Window
                 }
                 else
                 {
-                    // Three dips down to 25% of the configured alpha.
-                    var pulse = 0.5 + 0.5 * Math.Cos(t * Math.PI * 6);
-                    _image.Opacity = baseAlpha * (0.25 + 0.75 * pulse);
+                    // Three white flashes; scaled by the icon alpha so a faded icon doesn't flash brighter than itself.
+                    var pulse = 0.5 - 0.5 * Math.Cos(t * Math.PI * 6);
+                    _flash.Opacity = baseAlpha * 0.85 * pulse;
                 }
             };
             _timer.Start();
