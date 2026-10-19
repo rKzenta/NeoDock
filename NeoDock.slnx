@@ -1,4 +1,15 @@
 <Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/installer/">
+    <Project Path="installer/NeoDock.Installer/NeoDock.Installer.wixproj" Type="b7dd6f7e-def8-4e67-b5b7-07ef123db6f0">
+      <Build Solution="Debug|*" Project="false" />
+    </Project>
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/NeoDock.App/NeoDock.App.csproj" />
     <Project Path="src/NeoDock.Core/NeoDock.Core.csproj" />

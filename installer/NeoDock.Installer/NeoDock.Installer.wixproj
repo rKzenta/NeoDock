@@ -1,0 +1,31 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <PropertyGroup>
+    <OutputName>NeoDock</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <!-- ICE61: AllowSameVersionUpgrades is intentional (a rebuild with the same version replaces the old one). ICE91: the install is per-user on purpose. -->
+    <SuppressIces>ICE61;ICE91</SuppressIces>
+    <!-- NativeAOT publish directory; exposed to the .wxs as $(var.NeoDockPublishDir). -->
+    <NeoDockPublishDir>$(MSBuildThisFileDirectory)obj\publish\</NeoDockPublishDir>
+    <DefineConstants>$(DefineConstants);NeoDockPublishDir=$(NeoDockPublishDir)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+
+  <!--
+    The MSI must contain the self-contained NativeAOT exe, so it is published into obj\publish before every MSI build.
+    vcvars64 provides the MSVC linker environment; vswhere finds it, so the edition and VS version do not matter
+    (local Visual Studio 2026 and the VS 2022 on GitHub runners alike).
+  -->
+  <Target Name="PublishNeoDock" BeforeTargets="BeforeBuild">
+    <Exec Command="&quot;$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe&quot; -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find VC\Auxiliary\Build\vcvars64.bat"
+          ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="VcVarsPath" />
+    </Exec>
+    <Error Condition="'$(VcVarsPath)' == ''" Text="The MSVC C++ build tools (VC.Tools.x86.x64) are required for the NativeAOT publish." />
+    <Exec Command="call &quot;$(VcVarsPath.Trim())&quot; &gt;nul &amp;&amp; set &quot;PATH=%PATH%;$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer&quot; &amp;&amp; dotnet publish &quot;$(MSBuildThisFileDirectory)..\..\src\NeoDock.App\NeoDock.App.csproj&quot; -r win-x64 -c Release -o &quot;$(NeoDockPublishDir)&quot;" />
+  </Target>
+
+</Project>

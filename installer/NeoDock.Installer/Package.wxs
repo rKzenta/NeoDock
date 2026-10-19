@@ -1,0 +1,66 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <!-- UpgradeCode was generated once and must NEVER change between releases. -->
+  <Package Name="NeoDock"
+           Manufacturer="NeoDock"
+           Scope="perUser"
+           Version="!(bind.FileVersion.NeoDockExe)"
+           UpgradeCode="6C0F1D7E-2B8A-4E43-9A5D-3F7B21C8E4A9">
+
+    <MediaTemplate EmbedCab="yes" />
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of NeoDock is already installed." />
+
+    <Icon Id="NeoDock.ico" SourceFile="..\..\src\NeoDock.App\Assets\NeoDock.ico" />
+    <Property Id="ARPPRODUCTICON" Value="NeoDock.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <!-- The files are locked while NeoDock runs; end it for an update and for an uninstall. -->
+    <util:CloseApplication Id="CloseNeoDock" Target="NeoDock.exe" TerminateProcess="0" RebootPrompt="no" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="NeoDock" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <!--
+      Per-user rules: the key path is an HKCU value (so the component GUID is fixed and must never change), and every folder the install creates is removed again.
+      The Run value belongs to the installer so an uninstall removes it; the on/off switch lives in
+      StartupApproved and is owned by the app, so an update never re-enables autostart.
+    -->
+    <Component Id="NeoDockApp" Directory="INSTALLFOLDER" Guid="A3D5C7E1-4F2B-4C86-8E19-5B7A0D9F6C32">
+      <RegistryValue Id="NeoDockInstalled" Root="HKCU" Key="Software\NeoDock" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      <File Id="NeoDockExe" Source="$(var.NeoDockPublishDir)NeoDock.exe" />
+      <!-- Native Avalonia dependencies the AOT publish keeps next to the exe. -->
+      <File Id="SkiaSharp" Source="$(var.NeoDockPublishDir)libSkiaSharp.dll" />
+      <File Id="HarfBuzzSharp" Source="$(var.NeoDockPublishDir)libHarfBuzzSharp.dll" />
+      <File Id="AngleGles" Source="$(var.NeoDockPublishDir)av_libglesv2.dll" />
+      <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="NeoDock" Type="string"
+                     Value="&quot;[INSTALLFOLDER]NeoDock.exe&quot; --autostart" />
+      <Shortcut Id="NeoDockStartMenu" Directory="ProgramMenuFolder" Name="NeoDock" Target="[INSTALLFOLDER]NeoDock.exe"
+                WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+    </Component>
+
+    <Feature Id="MainFeature">
+      <ComponentRef Id="NeoDockApp" />
+    </Feature>
+
+    <!-- Start NeoDock after an install or update (not after an uninstall). -->
+    <CustomAction Id="LaunchNeoDock" FileRef="NeoDockExe" ExeCommand="" Execute="immediate" Return="asyncNoWait" />
+
+    <!-- A real uninstall (not the removal step of an update) also deletes the user's config and the autostart switch. -->
+    <CustomAction Id="RemoveUserData" Directory="TempFolder" Execute="immediate" Return="ignore"
+                  ExeCommand="cmd.exe /c rmdir /s /q &quot;[AppDataFolder]NeoDock&quot; &amp; reg.exe delete &quot;HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run&quot; /v NeoDock /f" />
+
+    <InstallExecuteSequence>
+      <Custom Action="LaunchNeoDock" After="InstallFinalize" Condition="NOT REMOVE" />
+      <Custom Action="RemoveUserData" After="InstallFinalize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
