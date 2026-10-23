@@ -54,6 +54,8 @@ keep it updated as work progresses.
 - Below-windows mode (`AutoHideMode.BelowWindows`): the covered dock gets no pointer events, so the edge
   touch is detected by polling `NativeWindow.TryGetCursor`; z-order is changed with `NativeWindow.Raise`/`Lower`.
 - Below-windows trigger strip is built from the monitor bounds; the dock itself is placed in the work area.
+- Fullscreen games hide the cursor but keep it moving along the screen edge, so the strip would fire. `NativeWindow.IsFullscreenAppOn`
+  (foreground window covers the monitor, is not zoomed/ours/desktop) suppresses the reveal on that monitor.
 - Avalonia parents every window to one hidden owner, and owned windows change z-order together, so all docks
   rose at once; `NativeWindow.MakeDockWindow` drops the owner (`GWLP_HWNDPARENT = 0`) and sets `WS_EX_TOOLWINDOW`.
 - A window that gets activated (a dock, or the context-menu popup owned by it) becomes owner of a "Default IME"

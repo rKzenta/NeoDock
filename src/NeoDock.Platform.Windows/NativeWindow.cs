@@ -99,8 +99,45 @@ public static partial class NativeWindow
         return pid == (uint)Environment.ProcessId;
     }
 
+    /// <summary>
+    /// True when the foreground window (not ours, not the desktop, not maximized) covers the given
+    /// monitor rectangle: a fullscreen game or video. Such apps often hide the cursor yet keep moving it
+    /// along the screen edge, which must not reveal a dock.
+    /// </summary>
+    public static bool IsFullscreenAppOn(int left, int top, int right, int bottom)
+    {
+        var hwnd = GetForegroundWindow();
+        if (hwnd == 0 || IsZoomed(hwnd)) return false;
+        GetWindowThreadProcessId(hwnd, out var pid);
+        if (pid == (uint)Environment.ProcessId) return false;
+        if (!GetWindowRect(hwnd, out var r)) return false;
+        if (r.L > left || r.T > top || r.R < right || r.B < bottom) return false;
+
+        Span<ushort> buf = stackalloc ushort[32];
+        var n = GetClassNameW(hwnd, buf, buf.Length);
+        var cls = MemoryMarshal.Cast<ushort, char>(buf[..n]);
+        return !cls.SequenceEqual("Progman") && !cls.SequenceEqual("WorkerW");
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Pt { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rc { public int L, T, R, B; }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsZoomed(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetWindowRect(nint hwnd, out Rc r);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetClassNameW(nint hwnd, Span<ushort> buffer, int max);
 
     [LibraryImport("user32.dll")]
     private static partial short GetAsyncKeyState(int vKey);

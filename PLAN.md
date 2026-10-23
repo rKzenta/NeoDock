@@ -52,6 +52,7 @@ source-generated `LibraryImport` P/Invoke only (no reflection-based COM). Publis
 | 13 | Icon picker: "Pick…" next to the icon path (and automatically after browsing a multi-icon `.exe`/`.dll`/`.icl`) opens a grid of all icons in the file; stores `file,index` | Done: debug build and AOT publish 0 warnings; verified by the user on the AOT exe |
 | 14 | Version 1.0.0 (`Directory.Build.props`, shown in the settings window), per-user MSI installer with Start-menu shortcut, autostart setting (default on), in-place update and full cleanup on uninstall, single instance | MSI builds with 0 warnings; install, same-version update, second-launch guard and uninstall cleanup verified on the machine (autostart checkbox and the version footer not yet seen by the user) |
 | 15 | GitHub Actions release: pushing tag `vX.Y.Z` builds the MSI and publishes a GitHub release; `vcvars64` located via vswhere | Done: dry run and the `v1.0.0` tag run green on the `windows-2025-vs2026` runner, release published; the downloaded MSI installed and started (verified by the user) |
+| 16 | No edge reveal while a fullscreen app (game, video) covers the dock's monitor | Implemented, debug build 0 warnings; AOT publish and test with NTE not yet run |
 
 ## Verification
 

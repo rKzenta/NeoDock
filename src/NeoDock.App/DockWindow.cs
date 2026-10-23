@@ -44,6 +44,7 @@ public sealed class DockWindow : Window
     private double? _cursorAlong;
     private PixelRect _windowRect;
     private PixelRect _triggerRect;
+    private PixelRect _monitorRect;
     private PixelRect _barRect;
     private double _scaleFactor = 1;
     private DockMarker? _marker;
@@ -432,6 +433,7 @@ public sealed class DockWindow : Window
             _ => new PixelRect(bx, monitor.Bottom - EdgeTriggerPx, bw, EdgeTriggerPx),
         };
 
+        _monitorRect = monitor;
         _barRect = new PixelRect(bx, by, bw, bh);
         _scaleFactor = scale;
         if (MarkerVisible) _marker?.Point(_barRect, _config.Edge, scale);
@@ -473,6 +475,13 @@ public sealed class DockWindow : Window
         if (!_raised)
         {
             if (!_triggerRect.Contains(at))
+            {
+                _edgeSince = null;
+                return;
+            }
+
+            if (NeoDock.Platform.Windows.NativeWindow.IsFullscreenAppOn(
+                    _monitorRect.X, _monitorRect.Y, _monitorRect.Right, _monitorRect.Bottom))
             {
                 _edgeSince = null;
                 return;
