@@ -73,6 +73,9 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
 - Shell jumbo (256 px) image list draws small icons into the top-left corner; `FromShell` detects that and falls back to the 48 px list.
 - Animate with `RequestAnimationFrame` and time-based easing, not `DispatcherTimer` (uneven ~15.6 ms ticks look jerky).
 - Settings are one `SettingsWindow` with a page stack (`SettingsWindow.Page` = title, builder, validity); pages hold model objects, not indices. Changes made in the window go through `DockManager.DockChanged`; changes made on the dock itself (menu, drag, drop) call `DockWindow.OnItemsEdited`, which also refreshes the open settings pages.
+- The sidebar dock entries have a context menu (`SettingsWindow.DockMenu`). `DockManager.DuplicateDock` clones a dock through
+  `ConfigJsonContext.Default.DockConfig` (that is why `DockConfig` is registered there), so new `DockConfig` properties are copied automatically.
+  "Remove" opens `SettingsControls.ConfirmFlyout` posted to the dispatcher, because a flyout shown while the menu closes is dismissed with it.
 - Icon shifts (live reorder and the drop gap) are `ItemView.Shift/ShiftTarget`, eased in `StepMagnification`; `AlongRoom` reserves half a slot of transparent window padding for them.
 - The locator arrow (`DockMarker`) is a separate click-through overlay window (`NativeWindow.MakeOverlayWindow`), so the dock's size and reservation stay untouched. `SettingsWindow.Render` marks the dock of the top page (`Page.Dock`); a marked below-windows dock is kept raised.
 - `python` is only the Store stub on this machine; do scripted edits with the Edit tool or sed.

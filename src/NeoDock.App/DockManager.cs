@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia.Media;
 using NeoDock.Core;
 using NeoDock.Core.Platform;
@@ -57,11 +58,16 @@ public sealed class DockManager
         return window;
     }
 
+    /// <summary>An edge no dock uses yet, so a new dock is visible and not stacked on another.</summary>
+    private Edge? FreeEdge()
+    {
+        var used = Config.Docks.Select(d => d.Edge).ToHashSet();
+        return new[] { Edge.Bottom, Edge.Top, Edge.Left, Edge.Right }.Cast<Edge?>().FirstOrDefault(e => !used.Contains(e!.Value));
+    }
+
     public DockConfig AddDock()
     {
-        // Prefer an edge no dock uses yet so the new dock is visible and not stacked on another.
-        var used = Config.Docks.Select(d => d.Edge).ToHashSet();
-        var edge = new[] { Edge.Bottom, Edge.Top, Edge.Left, Edge.Right }.Cast<Edge?>().FirstOrDefault(e => !used.Contains(e!.Value)) ?? Edge.Bottom;
+        var edge = FreeEdge() ?? Edge.Bottom;
         var dock = new DockConfig { Name = Loc.S.NewDockNames[(int)edge], Edge = edge };
         Config.Docks.Add(dock);
 
@@ -76,6 +82,34 @@ public sealed class DockManager
         Save();
         DocksChanged?.Invoke();
         return dock;
+    }
+
+    /// <summary>Copies <paramref name="dock"/> with all its settings and items, right after the original in the list.</summary>
+    public DockConfig DuplicateDock(DockConfig dock)
+    {
+        // Through the source-generated context, so the copy needs no reflection and cannot miss a newly added property.
+        var json = JsonSerializer.Serialize(dock, ConfigJsonContext.Default.DockConfig);
+        var copy = JsonSerializer.Deserialize(json, ConfigJsonContext.Default.DockConfig)!;
+        copy.Name = Loc.S.CopyName(dock.Name);
+        if (FreeEdge() is { } edge) copy.Edge = edge;
+        Config.Docks.Insert(Config.Docks.IndexOf(dock) + 1, copy);
+
+        OpenWindow(copy).Show();
+        Save();
+        DocksChanged?.Invoke();
+        return copy;
+    }
+
+    /// <summary>Moves <paramref name="dock"/> up (-1) or down (+1) in the list; the tray menu follows the same order.</summary>
+    public void MoveDock(DockConfig dock, int delta)
+    {
+        var from = Config.Docks.IndexOf(dock);
+        var to = from + delta;
+        if (from < 0 || to < 0 || to >= Config.Docks.Count) return;
+        Config.Docks.RemoveAt(from);
+        Config.Docks.Insert(to, dock);
+        Save();
+        DocksChanged?.Invoke();
     }
 
     public void RemoveDock(DockConfig dock)

@@ -18,7 +18,8 @@ NeoDock is a C# / [Avalonia](https://avaloniaui.net/) application for Windows, c
 - **`DockWindow`** is a borderless, transparent, non-activating window on one screen edge. It lays out the icons, runs the hover
   magnification and the drag / drop gap animations on display frames, and in *below windows* mode polls the cursor to raise
   the dock when the pointer rests on the screen edge.
-- **`SettingsWindow`** is a sidebar (docks, *General*, *About*) over a stack of pages with a breadcrumb.
+- **`SettingsWindow`** is a sidebar (docks, *General*, *About*) over a stack of pages with a breadcrumb. Each dock entry has a
+  right-click menu (`DockMenu`) backed by `DockManager.DuplicateDock` / `MoveDock` / `RemoveDock`.
   The pages in `Settings/` are built in code from `SettingsCard` / `SettingsControls`; they hold model objects, so a change made on
   the dock itself (menu, drag, drop) refreshes the open pages.
 - **`DockMarker`** is a separate click-through overlay window that points at the dock being edited.

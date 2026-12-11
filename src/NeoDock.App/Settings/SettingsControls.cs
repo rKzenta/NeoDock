@@ -18,6 +18,8 @@ internal static class Glyphs
 
     public const string Download = "";
 
+    public const string Copy = "";
+
     /// <summary>Arrow pointing at the screen edge the dock sits on.</summary>
     public static string ForEdge(Edge edge) => edge switch
     {
@@ -273,7 +275,11 @@ internal static class SettingsControls
     /// Gives <paramref name="trigger"/> a Windows 11 style confirmation flyout: title, explanation and an equal-width
     /// Cancel / confirm button pair. <paramref name="danger"/> picks a red confirm button instead of the accent one.
     /// </summary>
-    public static void AttachConfirmFlyout(Button trigger, string title, string detail, string confirm, bool danger, Action onConfirm)
+    public static void AttachConfirmFlyout(Button trigger, string title, string detail, string confirm, bool danger, Action onConfirm) =>
+        trigger.Flyout = ConfirmFlyout(title, detail, confirm, danger, onConfirm);
+
+    /// <summary>The flyout itself, for callers that open it from somewhere else than a button click (e.g. a context menu).</summary>
+    public static Flyout ConfirmFlyout(string title, string detail, string confirm, bool danger, Action onConfirm)
     {
         var s = Loc.S;
         var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
@@ -312,7 +318,15 @@ internal static class SettingsControls
             Spacing = 6,
             Children = { heading, body, buttons },
         };
-        trigger.Flyout = flyout;
+        return flyout;
+    }
+
+    /// <summary>A context-menu entry with a glyph icon.</summary>
+    public static MenuItem MenuEntry(string header, string glyph, Action click)
+    {
+        var entry = new MenuItem { Header = header, Icon = Glyph(glyph, 14) };
+        entry.Click += (_, _) => click();
+        return entry;
     }
 
     /// <summary>A note with an accent glyph; <paramref name="action"/> is an optional button on the right.</summary>

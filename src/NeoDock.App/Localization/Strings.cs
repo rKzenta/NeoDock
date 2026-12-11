@@ -31,6 +31,9 @@ public sealed partial class Strings
     public required string RemoveDockQuestion { get; init; }
     public required string RemoveDockDetail { get; init; }
     public required string Cancel { get; init; }
+    public required string Duplicate { get; init; }
+    public required string RemoveDockMenu { get; init; }
+    public required Func<string, string> CopyName { get; init; }
     public required Func<string, string> InstallQuestion { get; init; }
     public required string Remove { get; init; }
     public required string Placement { get; init; }

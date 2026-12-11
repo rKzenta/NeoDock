@@ -190,8 +190,10 @@ public sealed class SettingsWindow : Window
         foreach (var dock in Manager.Config.Docks.ToList())
         {
             var d = dock;
-            _docksNav.Children.Add(NavItem(Glyphs.ForEdge(d.Edge), d.Name, s.ItemsCount(d.Items.Count), root.Dock == d,
-                () => ShowRoot(DockPage.Create(this, d))));
+            var nav = NavItem(Glyphs.ForEdge(d.Edge), d.Name, s.ItemsCount(d.Items.Count), root.Dock == d,
+                () => ShowRoot(DockPage.Create(this, d)));
+            nav.ContextMenu = DockMenu(d, nav);
+            _docksNav.Children.Add(nav);
         }
 
         _docksNav.Children.Add(NavItem(Glyphs.Add, s.AddDock, null, false, AddDock));
@@ -199,6 +201,49 @@ public sealed class SettingsWindow : Window
         _bottomNav.Children.Clear();
         _bottomNav.Children.Add(NavItem(Glyphs.Gear, s.General, null, root.Id == GeneralPage.Id, () => ShowRoot(GeneralPage.Create(this))));
         _bottomNav.Children.Add(NavItem(Glyphs.Info, s.About, null, root.Id == AboutPage.Id, () => ShowRoot(AboutPage.Create(this))));
+    }
+
+    /// <summary>Right-click menu of a dock entry in the sidebar.</summary>
+    private ContextMenu DockMenu(DockConfig dock, Control anchor)
+    {
+        var s = Loc.S;
+        var up = SettingsControls.MenuEntry(s.MoveUp, Glyphs.Up, () => { Manager.MoveDock(dock, -1); RefreshHeader(); });
+        var down = SettingsControls.MenuEntry(s.MoveDown, Glyphs.Down, () => { Manager.MoveDock(dock, 1); RefreshHeader(); });
+
+        var remove = SettingsControls.MenuEntry(s.RemoveDockMenu, Glyphs.Delete, () =>
+        {
+            var flyout = SettingsControls.ConfirmFlyout(s.RemoveDockQuestion, s.RemoveDockDetail, s.Remove, true, () =>
+            {
+                Manager.RemoveDock(dock);
+                Refresh();
+            });
+            // Let the menu finish closing first, otherwise it takes the flyout down with it.
+            Dispatcher.UIThread.Post(() => flyout.ShowAt(anchor), DispatcherPriority.Background);
+        });
+        remove.Header = new TextBlock { Text = s.RemoveDockMenu, Classes = { "danger" } };
+        if (remove.Icon is Control icon) icon.Classes.Add("danger");
+
+        var menu = new ContextMenu
+        {
+            ItemsSource = new Control[]
+            {
+                SettingsControls.MenuEntry(s.Items, Glyphs.List, () => GoTo(dock, itemsOnly: true)),
+                SettingsControls.MenuEntry(s.FindOnScreen, Glyphs.Pin, () => Manager.FlashDock(dock)),
+                new Separator(),
+                SettingsControls.MenuEntry(s.Duplicate, Glyphs.Copy, () => ShowRoot(DockPage.Create(this, Manager.DuplicateDock(dock)))),
+                up,
+                down,
+                new Separator(),
+                remove,
+            },
+        };
+        menu.Opening += (_, _) =>
+        {
+            var i = Manager.Config.Docks.IndexOf(dock);
+            up.IsEnabled = i > 0;
+            down.IsEnabled = i >= 0 && i < Manager.Config.Docks.Count - 1;
+        };
+        return menu;
     }
 
     private static Control NavLabel(string text)

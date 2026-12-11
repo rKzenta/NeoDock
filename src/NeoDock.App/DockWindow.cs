@@ -239,12 +239,7 @@ public sealed class DockWindow : Window
         return box;
     }
 
-    private static MenuItem MenuEntry(string header, string glyph, Action click)
-    {
-        var entry = new MenuItem { Header = header, Icon = SettingsControls.Glyph(glyph, 14) };
-        entry.Click += (_, _) => click();
-        return entry;
-    }
+    private static MenuItem MenuEntry(string header, string glyph, Action click) => SettingsControls.MenuEntry(header, glyph, click);
 
     private ContextMenu BuildMenu()
     {
