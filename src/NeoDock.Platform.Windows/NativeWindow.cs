@@ -70,6 +70,15 @@ public static partial class NativeWindow
     /// </summary>
     public static void DisableImeForThread() => ImmDisableIME(0);
 
+    /// <summary>
+    /// Primary language id of the Windows display language (0x19 = Russian). The app runs with invariant
+    /// globalization, so <c>CultureInfo.CurrentUICulture</c> cannot be used for this.
+    /// </summary>
+    public static int GetUserUiPrimaryLanguage() => GetUserDefaultUILanguage() & 0x3FF;
+
+    [LibraryImport("kernel32.dll")]
+    private static partial ushort GetUserDefaultUILanguage();
+
     /// <summary>Called by a second instance so the running one may bring its window to the front.</summary>
     public static void AllowAnyForeground() => AllowSetForegroundWindow(-1);
 

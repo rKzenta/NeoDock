@@ -4,4 +4,10 @@ namespace NeoDock.Core.Platform;
 public interface ILauncher
 {
     void Launch(DockItem item);
+
+    /// <summary>Opens the file manager on the folder holding <paramref name="path"/> with the entry selected.</summary>
+    bool Reveal(string path);
+
+    /// <summary>Opens a web address in the default browser.</summary>
+    void OpenUrl(string url);
 }

@@ -86,5 +86,8 @@ public sealed class DockConfig
 
 public sealed class AppConfig
 {
+    /// <summary>UI language: <c>"en"</c>, <c>"ru"</c>, or null to follow the Windows display language.</summary>
+    public string? Language { get; set; }
+
     public List<DockConfig> Docks { get; set; } = [];
 }
