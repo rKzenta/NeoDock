@@ -101,7 +101,7 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
   needs the MSVC environment via `vcvars64`) -> `installer/NeoDock.Installer/bin/Release/NeoDock.msi`. Installs to `%LocalAppData%\Programs\NeoDock`, no UAC, no wizard.
 - The version lives only in the root `Directory.Build.props` (`<Version>`); the MSI takes it from the exe. To release, change one of the first three numbers.
   The `UpgradeCode` and the component GUID in `Package.wxs` must never change. The settings window footer shows the version.
-- Release: bump `Directory.Build.props`, commit, then `git tag vX.Y.Z` and `git push Github master vX.Y.Z`. `.github/workflows/release.yml` builds the MSI on a
+- Release: bump `Directory.Build.props`, commit, then `git tag vX.Y.Z` and `git push origin master vX.Y.Z`. `.github/workflows/release.yml` builds the MSI on a
   Windows runner and creates the GitHub release (`NeoDock-X.Y.Z.msi`, generated notes); it fails if the tag differs from the file version.
   Run it by hand (Actions → Release → Run workflow) for a dry run that only keeps the MSI as an artifact. `vcvars64` is found via vswhere (local and CI).
 - Autostart split: the MSI owns the `HKCU\...\Run` value `NeoDock` (so uninstall removes it); the app's checkbox only flips

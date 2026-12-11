@@ -55,7 +55,7 @@ To release:
 2. Commit, then tag and push:
    ```powershell
    git tag vX.Y.Z
-   git push Github master vX.Y.Z
+   git push origin master vX.Y.Z
    ```
 3. `.github/workflows/release.yml` builds the MSI on a Windows runner and creates the GitHub release with `NeoDock-X.Y.Z.msi`
    and generated notes. The job fails if the tag does not match the version in `Directory.Build.props`.
