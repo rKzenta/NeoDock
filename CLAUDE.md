@@ -13,7 +13,7 @@ keep it updated as work progresses.
 
 - `src/NeoDock.Core` — platform-agnostic models, JSON config, interfaces.
 - `src/NeoDock.Platform.Windows` — Win32 implementations of the Core interfaces.
-- `src/NeoDock.App` — Avalonia UI (WinExe, NativeAOT): `DockManager` (docks, config, settings window), `DockWindow` (one per dock), `SettingsWindow` + `Settings/` pages (breadcrumb navigation), `IconImages`.
+- `src/NeoDock.App` — Avalonia UI (WinExe, NativeAOT): `DockManager` (docks, config, settings window), `DockWindow` (one per dock), `SettingsWindow` (sidebar + breadcrumb page stack) + `Settings/` pages with the `SettingsControls` / `SettingsCard` building blocks, `Localization/` (`Strings`, `Loc`), `IconImages`, `AppIcon`.
 
 ## Build and publish
 
@@ -35,6 +35,7 @@ keep it updated as work progresses.
 ## Config
 
 - `NeoDock.exe --config <path>` (also skips the single-instance guard) uses a scratch config file for testing.
+- `NeoDock.exe --settings [dock|items|item|general|about]` opens the settings window on that page at startup (testing aid, handy for screenshots).
 - Docks identify their monitor by GDI device name (`MonitorDevice`), falling back to `MonitorIndex`.
 
 - Stored at `%AppData%\NeoDock\config.json` (`ConfigStore`).
@@ -73,6 +74,20 @@ keep it updated as work progresses.
 - Item kinds: `DockItemKind.Program` is 0 on purpose (items saved before kinds existed deserialize as Program and still launch through a `.lnk`/`.url` path). Shortcuts are turned into standalone items only on drop/add (`DockManager.CreateItem`) or by the manual Convert buttons, never silently on load.
 - Icon path form `file,index` is the ordinal passed to `PrivateExtractIconsW` (negative = resource ID); `IIconProvider.CountIcons` uses the same call with no buffer. `IconPickerPage` fills its grid in `Dispatcher` background batches because shell32/imageres hold hundreds of icons.
 - `Win32ShortcutResolver` calls `IShellLinkW` by vtable slot (GetPath 3, GetIDList 4, GetDescription 6, GetWorkingDirectory 8, GetArguments 10, GetIconLocation 16; `IShellLinkDataList.GetFlags` 6). Read the path with `SLGP_RAWPATH` so `%VARS%` stay portable and expand only when launching.
+
+## UI and localization
+
+- Every user-visible text goes through `Loc.S` (`Strings`: English in `Strings.En.cs`, Russian in `Strings.Ru.cs`). Members are `required`, so a new text
+  does not build until both languages have it. User data (dock names, item labels) is never translated; only newly created docks get a localized default name.
+- `AppConfig.Language` is `null` (follow Windows), `"en"` or `"ru"`. The app runs with `InvariantGlobalization`, so the system language comes from
+  `NativeWindow.GetUserUiPrimaryLanguage` (`GetUserDefaultUILanguage`), not from `CultureInfo`. `DockManager.SetLanguage` raises `Loc.Changed`: the settings
+  window re-renders, docks rebuild their menus (`DockWindow.RebuildMenus`), the tray menu is rebuilt. Post the switch out of the combo's own event.
+- Settings look: Windows 11 style. Theme brushes (`Nd*`) and the `card` / `flat` / `nav` / `danger` / `cell` classes live in `App.axaml`; glyphs are
+  Segoe Fluent Icons code points in `Glyphs`. Style selectors must be `:is(Border).card`, not `Border.card`: `SettingsCard` is a `Border` subclass and a plain
+  type selector matches the exact type only. Mica is requested with a solid themed fallback.
+- "Open file location": `DockManager.LocateTarget` (follows shortcuts to their target, searches `PATH` for bare names, null for links and `shell:`) and
+  `ILauncher.Reveal` (`SHParseDisplayName` + `SHOpenFolderAndSelectItems`, `explorer /select` as fallback).
+- Do not run `python` here, not even `python -`: the Store stub waits for input and hangs the shell call.
 
 ## Installer and versioning
 
