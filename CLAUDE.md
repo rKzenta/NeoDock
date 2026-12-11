@@ -1,13 +1,18 @@
 # CLAUDE.md
 
-NeoDock: a Windows-only dock launcher in C# / Avalonia, published as NativeAOT. See `PLAN.md` for scope, findings and milestone status —
-keep it updated as work progresses.
+NeoDock: a Windows-only dock launcher in C# / Avalonia, published as NativeAOT. User docs: `README.md`; developer docs:
+`docs/building.md`, `docs/architecture.md`; history: `CHANGELOG.md`.
+
+Scope decided with the user: docks with launcher items only, JSON config in AppData, Windows-only `win-x64`. Out of scope unless
+asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal commands, applets, other platforms.
 
 ## Conventions
 
 - All code comments, documentation, commit messages and these files are written in **English**.
 - Match the surrounding code style; keep comments sparse and explain *why*, not *what*.
-- Keep `PLAN.md` (milestone table, notes) and this file current after each completed step.
+- After each completed change keep this file, the *Unreleased* section of `CHANGELOG.md` and `docs/` current.
+- After a visible UI change, regenerate the README images with `pwsh docs/images/capture.ps1` (publish the AOT exe first; it
+  sets a neutral desktop background and runs a demo config) and look at every image before committing.
 
 ## Layout
 
@@ -101,4 +106,9 @@ keep it updated as work progresses.
   Run it by hand (Actions → Release → Run workflow) for a dry run that only keeps the MSI as an artifact. `vcvars64` is found via vswhere (local and CI).
 - Autostart split: the MSI owns the `HKCU\...\Run` value `NeoDock` (so uninstall removes it); the app's checkbox only flips
   `...\Explorer\StartupApproved\Run` (the Task Manager switch), so updates keep the user's choice. Uninstall (not update) also deletes `%AppData%\NeoDock`.
+- Updates: `GitHubUpdateSource` (Core) reads `repos/rKzenta/NeoDock/releases/latest` unauthenticated, so the repo must stay public; it picks the asset
+  `NeoDock-*.msi` (naming comes from `release.yml`, renaming it breaks updates) and verifies size and the asset's `sha256:` digest. `UpdateManager`
+  (App, owned by `DockManager.Updates`) checks 15 s after start and then daily (`AppConfig.CheckForUpdates`), manually from the About page; install runs
+  `msiexec /i <msi> /passive /norestart` and exits (the MSI's `CloseApplication` + `LaunchNeoDock` restart the new version). No pop-ups: the tray gets an
+  "Update to X" item and the About page a card. `--pretend-version x.y.z` fakes the running version for testing.
 - Single instance: named mutex `Local\NeoDock.Instance`; a second launch signals `Local\NeoDock.ShowSettings`, which opens the settings window of the running one.

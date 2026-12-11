@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to NeoDock are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- Update check against GitHub Releases: automatic on start and once a day (can be turned off in *General*) and manual
+  from the *About* page. A newer version is offered in the tray menu and on the *About* page; after confirmation the
+  installer is downloaded, verified (size and SHA-256) and started with a progress bar only.
+- `--pretend-version <x.y.z>` command-line switch to test the update flow.
+
+## [1.1.0] - 2026-12-11
+
+### Added
+- Redesigned settings window in the Windows 11 style: sidebar, card pages, live placement preview, Mica backdrop.
+- Russian and English UI with a live language switch (follows the Windows language by default).
+- "Open file location" in the dock icon menu and in the item editor.
+- Context menus with icons; `--settings [dock|items|item|general|about]` switch to open the settings on a page.
+
+## [1.0.1] - 2026-10-23
+
+### Fixed
+- The edge-touch reveal of a below-windows dock no longer fires while a fullscreen app (game, video) covers the monitor.
+
+## [1.0.0] - 2026-10-19
+
+### Added
+- Multiple docks on any screen edge and monitor; icon size, spacing, opacity and hover magnification per dock.
+- Launcher items: programs (arguments, working directory, run as administrator), files, folders and links;
+  standalone items made from `.lnk` / `.url` shortcuts.
+- Drag items on the dock to reorder them, drop files from Explorer to add them, pick icons from any `.exe` / `.dll` / `.ico` / image.
+- Launch animations (bounce, blink) and an optional "below windows" mode that raises the dock when the pointer touches the screen edge.
+- Per-user MSI installer (no administrator rights), optional start with Windows, single running instance.
+- NativeAOT build; GitHub Actions workflow that publishes the MSI for every `v*` tag.
+
+[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/rKzenta/NeoDock/compare/v1.0.1...v1.1.0
+[1.0.1]: https://github.com/rKzenta/NeoDock/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/rKzenta/NeoDock/releases/tag/v1.0.0
