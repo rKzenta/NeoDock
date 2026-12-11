@@ -57,9 +57,10 @@ internal sealed class PlacementPreview : Control
 
         var horizontal = _edge is Edge.Top or Edge.Bottom;
         var thickness = Math.Max(8, Math.Min(w, h) * 0.13);
-        var length = Math.Min(horizontal ? w : h, _items * thickness * 1.25 + thickness);
-        var t = _percent / 100;
         const double inset = 4;
+        // The clamp ranges below need room for the inset on both ends, otherwise min > max and Math.Clamp throws.
+        var length = Math.Max(0, Math.Min((horizontal ? w : h) - 2 * inset, _items * thickness * 1.25 + thickness));
+        var t = _percent / 100;
 
         Rect bar;
         if (horizontal)
