@@ -5,6 +5,8 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-12
+
 ### Added
 - Theme setting in *General*: System default, Light, Dark or Neon. Neon is a dark violet look with a pink accent, a neon
   bar on the selected sidebar entry and a soft glow on the page title.
