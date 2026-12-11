@@ -16,6 +16,8 @@ internal static class Glyphs
         Zoom = "", Clock = "", FullScreen = "", Picture = "", Play = "", Undo = "",
         Code = "", Rename = "", Document = "", Link = "", Command = "", Sync = "", List = "";
 
+    public const string Download = "";
+
     /// <summary>Arrow pointing at the screen edge the dock sits on.</summary>
     public static string ForEdge(Edge edge) => edge switch
     {

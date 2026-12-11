@@ -18,6 +18,12 @@ internal static class GeneralPage
         var p = new StackPanel();
         p.Children.Add(SettingsControls.Group(
             SettingsControls.ToggleCard(Glyphs.Power, s.Startup, s.StartupDesc, manager.AutoStart.IsEnabled, manager.AutoStart.SetEnabled, () => { }),
+            SettingsControls.ToggleCard(Glyphs.Sync, s.AutoUpdate, s.AutoUpdateDesc, manager.Config.CheckForUpdates, on =>
+            {
+                manager.Config.CheckForUpdates = on;
+                manager.Save();
+                manager.Updates.ApplyAutoCheck();
+            }, () => { }),
             SettingsControls.ComboCard(Glyphs.Globe, s.Language, s.LanguageDesc, s.LanguageNames, Loc.IndexOf(manager.Config.Language),
                 // Switching rebuilds every window, including the combo that raised this event, so let the event finish first.
                 i => Dispatcher.UIThread.Post(() => manager.SetLanguage(Loc.FromIndex(i))), () => { })));

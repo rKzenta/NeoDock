@@ -37,8 +37,15 @@ public partial class App : Application
             if (isNew && config.Docks.Count == 0)
                 config.Docks.Add(new DockConfig { Name = Loc.S.NewDockNames[(int)Edge.Bottom] });
 
-            _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(), new Win32ShortcutResolver(), new AppBarReserver(), new RegistryAutoStart());
+            // `--pretend-version x.y.z` makes the update check compare against another version (testing aid).
+            var pretendIndex = Array.IndexOf(args, "--pretend-version");
+            var current = typeof(App).Assembly.GetName().Version ?? new Version(1, 0, 0);
+            if (pretendIndex >= 0 && pretendIndex + 1 < args.Length && Version.TryParse(args[pretendIndex + 1], out var pretend))
+                current = pretend;
+
+            _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(), new Win32ShortcutResolver(), new AppBarReserver(), new RegistryAutoStart(), current);
             _manager.Start();
+            _manager.Updates.ApplyAutoCheck();
             foreach (var window in _manager.Windows)
                 window.Show();
 
@@ -62,6 +69,7 @@ public partial class App : Application
         BuildTrayMenu(tray);
         _manager!.DocksChanged += () => BuildTrayMenu(tray);
         Loc.Changed += () => BuildTrayMenu(tray);
+        _manager.Updates.Changed += () => BuildTrayMenu(tray);
     }
 
     private void BuildTrayMenu(TrayIcon tray)
@@ -69,6 +77,14 @@ public partial class App : Application
         var manager = _manager!;
         var s = Loc.S;
         var menu = new NativeMenu();
+        if (manager.Updates.Available is { } update && manager.Updates.State is not UpdateState.UpToDate)
+        {
+            var upgrade = new NativeMenuItem(s.TrayUpdate(update.Version.ToString(3)));
+            upgrade.Click += (_, _) => manager.ShowSettingsPage("about");
+            menu.Add(upgrade);
+            menu.Add(new NativeMenuItemSeparator());
+        }
+
         var settings = new NativeMenuItem(s.TraySettings);
         settings.Click += (_, _) => manager.ShowSettings();
         menu.Add(settings);

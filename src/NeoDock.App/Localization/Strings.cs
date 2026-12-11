@@ -124,6 +124,22 @@ public sealed partial class Strings
     public required string AboutText { get; init; }
     public required string ProjectPage { get; init; }
 
+    // Updates
+    public required string Updates { get; init; }
+    public required string CheckNow { get; init; }
+    public required string Checking { get; init; }
+    public required Func<string, string> UpToDate { get; init; }
+    public required Func<string, string> UpdateAvailable { get; init; }
+    public required string DownloadInstall { get; init; }
+    public required Func<string, string> UpdateConfirm { get; init; }
+    public required string Install { get; init; }
+    public required Func<int, string> Downloading { get; init; }
+    public required Func<string, string> UpdateFailed { get; init; }
+    public required string WhatsNew { get; init; }
+    public required string AutoUpdate { get; init; }
+    public required string AutoUpdateDesc { get; init; }
+    public required Func<string, string> TrayUpdate { get; init; }
+
     // Dock menus, tray and the empty-dock placeholder
     public required string MenuOpen { get; init; }
     public required string MenuEditItem { get; init; }
