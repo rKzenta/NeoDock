@@ -130,10 +130,15 @@ function Start-NeoDock([string]$config, [string[]]$extra) {
 
 function Find-Dock($p) {
     $primary = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    foreach ($h in [Capture]::Windows([uint32]$p.Id)) {
-        $r = [Capture]::Frame($h)
-        if ([Capture]::Title($h) -ne 'NeoDock settings' -and $r.Bottom -ge $primary.Bottom - 2 -and ($r.Right - $r.Left) -gt 200) { return $r }
-    }
+    # A freshly published exe can take several seconds to show its dock (first-run scan), so poll for a while.
+    $deadline = (Get-Date).AddSeconds(15)
+    do {
+        foreach ($h in [Capture]::Windows([uint32]$p.Id)) {
+            $r = [Capture]::Frame($h)
+            if ([Capture]::Title($h) -ne 'NeoDock settings' -and $r.Bottom -ge $primary.Bottom - 2 -and ($r.Right - $r.Left) -gt 200) { return $r }
+        }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
     throw 'Dock window not found'
 }
 
