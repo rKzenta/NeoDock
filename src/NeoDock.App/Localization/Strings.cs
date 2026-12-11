@@ -29,6 +29,9 @@ public sealed partial class Strings
     public required string RemoveDock { get; init; }
     public required string RemoveDockDesc { get; init; }
     public required string RemoveDockQuestion { get; init; }
+    public required string RemoveDockDetail { get; init; }
+    public required string Cancel { get; init; }
+    public required Func<string, string> InstallQuestion { get; init; }
     public required string Remove { get; init; }
     public required string Placement { get; init; }
     public required string Edge { get; init; }

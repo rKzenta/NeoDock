@@ -262,25 +262,57 @@ internal static class SettingsControls
     }
 
     /// <summary>A button that asks "are you sure" in a small flyout before running a destructive action.</summary>
-    public static Button ConfirmButton(string text, string question, string confirm, Action onConfirm, string? glyph = null)
+    public static Button ConfirmButton(string text, string question, string detail, string confirm, Action onConfirm, string? glyph = null)
     {
         var button = TextButton(text, () => { }, glyph);
+        AttachConfirmFlyout(button, question, detail, confirm, true, onConfirm);
+        return button;
+    }
+
+    /// <summary>
+    /// Gives <paramref name="trigger"/> a Windows 11 style confirmation flyout: title, explanation and an equal-width
+    /// Cancel / confirm button pair. <paramref name="danger"/> picks a red confirm button instead of the accent one.
+    /// </summary>
+    public static void AttachConfirmFlyout(Button trigger, string title, string detail, string confirm, bool danger, Action onConfirm)
+    {
+        var s = Loc.S;
         var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+
+        var heading = new TextBlock { Text = title, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var body = new TextBlock { Text = detail, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        body.Classes.Add("secondary");
+
+        void Confirmed()
+        {
+            flyout.Hide();
+            onConfirm();
+        }
+
+        var cancel = TextButton(s.Cancel, flyout.Hide);
+        var ok = danger ? DangerButton(confirm, Confirmed) : AccentButton(confirm, Confirmed);
+        foreach (var b in new[] { cancel, ok })
+        {
+            b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            b.HorizontalContentAlignment = HorizontalAlignment.Center;
+        }
+
+        var buttons = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
+            ColumnSpacing = 8,
+            Margin = new Thickness(0, 16, 0, 0),
+        };
+        Grid.SetColumn(ok, 1);
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(ok);
+
         flyout.Content = new StackPanel
         {
-            Spacing = 12,
-            Children =
-            {
-                new TextBlock { Text = question },
-                DangerButton(confirm, () =>
-                {
-                    flyout.Hide();
-                    onConfirm();
-                }),
-            },
+            Width = 300,
+            Spacing = 6,
+            Children = { heading, body, buttons },
         };
-        button.Flyout = flyout;
-        return button;
+        trigger.Flyout = flyout;
     }
 
     /// <summary>A note with an accent glyph; <paramref name="action"/> is an optional button on the right.</summary>

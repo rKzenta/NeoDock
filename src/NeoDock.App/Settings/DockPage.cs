@@ -122,7 +122,7 @@ internal static class DockPage
 
         // Removing a dock is last and asks first.
         var remove = new SettingsCard(Glyphs.Delete, s.RemoveDock, s.RemoveDockDesc,
-            SettingsControls.ConfirmButton(s.Remove, s.RemoveDockQuestion, s.Remove, () =>
+            SettingsControls.ConfirmButton(s.Remove, s.RemoveDockQuestion, s.RemoveDockDetail, s.Remove, () =>
             {
                 manager.RemoveDock(dock);
                 w.Refresh();

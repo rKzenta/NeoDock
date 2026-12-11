@@ -95,22 +95,8 @@ internal static class AboutPage
     {
         var s = Loc.S;
         var button = SettingsControls.AccentButton(s.DownloadInstall, () => { }, Glyphs.Download);
-        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-        flyout.Content = new StackPanel
-        {
-            Spacing = 12,
-            MaxWidth = 300,
-            Children =
-            {
-                new TextBlock { Text = s.UpdateConfirm(version), TextWrapping = TextWrapping.Wrap },
-                SettingsControls.AccentButton(s.Install, () =>
-                {
-                    flyout.Hide();
-                    _ = manager.Updates.InstallAsync();
-                }),
-            },
-        };
-        button.Flyout = flyout;
+        SettingsControls.AttachConfirmFlyout(button, s.InstallQuestion(version), s.UpdateConfirm(version), s.Install, false,
+            () => _ = manager.Updates.InstallAsync());
         return button;
     }
 }
