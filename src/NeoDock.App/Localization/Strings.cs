@@ -126,6 +126,9 @@ public sealed partial class Strings
     public required string Language { get; init; }
     public required string LanguageDesc { get; init; }
     public required string[] LanguageNames { get; init; }
+    public required string Theme { get; init; }
+    public required string ThemeDesc { get; init; }
+    public required string[] ThemeNames { get; init; }
     public required Func<string, string> VersionLabel { get; init; }
     public required string AboutText { get; init; }
     public required string ProjectPage { get; init; }

@@ -189,6 +189,14 @@ public sealed class DockManager
         Save();
     }
 
+    /// <summary>Stores the settings window theme (null = follow Windows) and switches to it.</summary>
+    public void SetTheme(string? theme)
+    {
+        Config.Theme = theme;
+        Themes.Apply(theme);
+        Save();
+    }
+
     public void OpenUrl(string url)
     {
         try

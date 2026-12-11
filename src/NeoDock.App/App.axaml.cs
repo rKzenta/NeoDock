@@ -32,6 +32,7 @@ public partial class App : Application
             var isNew = !File.Exists(configPath);
             var config = store.Load();
             Loc.Apply(config.Language);
+            Themes.Apply(config.Theme);
 
             // A fresh install gets one starter dock; later the user can also delete every dock.
             if (isNew && config.Docks.Count == 0)

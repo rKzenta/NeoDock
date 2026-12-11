@@ -89,6 +89,9 @@ public sealed class AppConfig
     /// <summary>UI language: <c>"en"</c>, <c>"ru"</c>, or null to follow the Windows display language.</summary>
     public string? Language { get; set; }
 
+    /// <summary>Settings window theme: <c>"light"</c>, <c>"dark"</c>, <c>"neon"</c>, or null to follow the Windows app mode.</summary>
+    public string? Theme { get; set; }
+
     /// <summary>Look for a new release on GitHub at start and then once a day.</summary>
     public bool CheckForUpdates { get; set; } = true;
 

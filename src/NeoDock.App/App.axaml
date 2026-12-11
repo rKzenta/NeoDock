@@ -1,8 +1,9 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:NeoDock.App"
              x:Class="NeoDock.App.App"
              RequestedThemeVariant="Default">
-    <!-- "Default" follows the Windows light/dark setting. -->
+    <!-- "Default" follows the Windows light/dark setting; Themes.Apply switches to light, dark or neon from the config. -->
 
     <Application.Resources>
         <ResourceDictionary>
@@ -18,6 +19,8 @@
                     <SolidColorBrush x:Key="NdNavSelected" Color="#0F000000" />
                     <SolidColorBrush x:Key="NdDangerText" Color="#C42B1C" />
                     <SolidColorBrush x:Key="NdAccent" Color="{DynamicResource SystemAccentColor}" />
+                    <SolidColorBrush x:Key="NdNavIndicator" Color="Transparent" />
+                    <Thickness x:Key="NdNavIndicatorThickness">0</Thickness>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="NdWindowBackground" Color="#202020" />
@@ -30,12 +33,30 @@
                     <SolidColorBrush x:Key="NdNavSelected" Color="#19FFFFFF" />
                     <SolidColorBrush x:Key="NdDangerText" Color="#FF99A4" />
                     <SolidColorBrush x:Key="NdAccent" Color="{DynamicResource SystemAccentColor}" />
+                    <SolidColorBrush x:Key="NdNavIndicator" Color="Transparent" />
+                    <Thickness x:Key="NdNavIndicatorThickness">0</Thickness>
+                </ResourceDictionary>
+                <!-- Neon inherits the dark Fluent resources (Themes.Neon); only the palette and the accent change here. -->
+                <ResourceDictionary x:Key="{x:Static app:Themes.Neon}">
+                    <SolidColorBrush x:Key="NdWindowBackground" Color="#0E0818" />
+                    <SolidColorBrush x:Key="NdCardBackground" Color="#160D24" />
+                    <SolidColorBrush x:Key="NdCardHover" Color="#1F1232" />
+                    <SolidColorBrush x:Key="NdCardBorder" Color="#4D9D4EDD" />
+                    <SolidColorBrush x:Key="NdSecondaryText" Color="#C8E9D5F2" />
+                    <SolidColorBrush x:Key="NdHover" Color="#1AFF5FB8" />
+                    <SolidColorBrush x:Key="NdPressed" Color="#10FF5FB8" />
+                    <SolidColorBrush x:Key="NdNavSelected" Color="#26FF5FB8" />
+                    <SolidColorBrush x:Key="NdDangerText" Color="#FF8FA3" />
+                    <SolidColorBrush x:Key="NdAccent" Color="#FF5FB8" />
+                    <SolidColorBrush x:Key="NdNavIndicator" Color="#FF5FB8" />
+                    <Thickness x:Key="NdNavIndicatorThickness">3,0,0,0</Thickness>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 
     <Application.Styles>
+        <!-- Themes.Apply gives Fluent a pink accent palette while the neon theme is active. -->
         <FluentTheme />
 
         <Style Selector=":is(Window).settings">
@@ -106,6 +127,20 @@
         </Style>
         <Style Selector="Button.nav.selected /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource NdNavSelected}" />
+            <!-- A neon bar on the left in the neon theme; zero width in the others. -->
+            <Setter Property="BorderBrush" Value="{DynamicResource NdNavIndicator}" />
+            <Setter Property="BorderThickness" Value="{DynamicResource NdNavIndicatorThickness}" />
+        </Style>
+
+        <!-- Neon theme accents: a soft glow on the page title and a neon edge on hovered cards. -->
+        <Style Selector=":is(Window).neon TextBlock.pagetitle">
+            <Setter Property="Foreground" Value="#FFD6EC" />
+            <Setter Property="Effect">
+                <DropShadowEffect Color="#FF5FB8" BlurRadius="18" OffsetX="0" OffsetY="0" Opacity="0.8" />
+            </Setter>
+        </Style>
+        <Style Selector=":is(Window).neon :is(Border).card.clickable:pointerover">
+            <Setter Property="BorderBrush" Value="#99FF5FB8" />
         </Style>
 
         <Style Selector="Button.danger">

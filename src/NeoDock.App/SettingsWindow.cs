@@ -41,8 +41,7 @@ public sealed class SettingsWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (AppIcon.Load() is { } icon) Icon = new WindowIcon(icon);
 
-        // Mica where Windows has it; otherwise the themed solid background from the window style stays.
-        TransparencyLevelHint = [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
+        ApplyTheme();
 
         var sidebar = new DockPanel { Width = 250, Margin = new Thickness(8, 0) };
         DockPanel.SetDock(_bottomNav, Dock.Bottom);
@@ -76,6 +75,11 @@ public sealed class SettingsWindow : Window
 
         Loc.Changed += OnLanguageChanged;
         Closed += (_, _) => Loc.Changed -= OnLanguageChanged;
+        if (Application.Current is { } app)
+        {
+            app.ActualThemeVariantChanged += OnThemeChanged;
+            Closed += (_, _) => app.ActualThemeVariantChanged -= OnThemeChanged;
+        }
 
         ShowDefault();
     }
@@ -86,6 +90,21 @@ public sealed class SettingsWindow : Window
         if (change.Property != ActualTransparencyLevelProperty) return;
         if (ActualTransparencyLevel == WindowTransparencyLevel.Mica) Background = Brushes.Transparent;
         else ClearValue(BackgroundProperty);
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => ApplyTheme();
+
+    /// <summary>
+    /// Mica where Windows has it; otherwise the themed solid background from the window style stays. The neon theme keeps
+    /// its own solid background (Mica would tint it with the wallpaper) and turns on the <c>neon</c> accent styles.
+    /// </summary>
+    private void ApplyTheme()
+    {
+        var neon = Themes.IsNeon;
+        Classes.Set("neon", neon);
+        TransparencyLevelHint = neon
+            ? [WindowTransparencyLevel.None]
+            : [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
     }
 
     private void OnLanguageChanged()
@@ -295,6 +314,7 @@ public sealed class SettingsWindow : Window
             {
                 _header.Children.Add(new TextBlock
                 {
+                    Classes = { "pagetitle" },
                     Text = title,
                     FontSize = 26,
                     FontWeight = FontWeight.SemiBold,

@@ -3,7 +3,7 @@ using Avalonia.Threading;
 
 namespace NeoDock.App.Settings;
 
-/// <summary>Application-wide settings: autostart and the UI language.</summary>
+/// <summary>Application-wide settings: autostart, updates, the UI language and the theme.</summary>
 internal static class GeneralPage
 {
     public const string Id = "general";
@@ -26,7 +26,9 @@ internal static class GeneralPage
             }, () => { }),
             SettingsControls.ComboCard(Glyphs.Globe, s.Language, s.LanguageDesc, s.LanguageNames, Loc.IndexOf(manager.Config.Language),
                 // Switching rebuilds every window, including the combo that raised this event, so let the event finish first.
-                i => Dispatcher.UIThread.Post(() => manager.SetLanguage(Loc.FromIndex(i))), () => { })));
+                i => Dispatcher.UIThread.Post(() => manager.SetLanguage(Loc.FromIndex(i))), () => { }),
+            SettingsControls.ComboCard(Glyphs.Color, s.Theme, s.ThemeDesc, s.ThemeNames, Themes.IndexOf(manager.Config.Theme),
+                i => Dispatcher.UIThread.Post(() => manager.SetTheme(Themes.FromIndex(i))), () => { })));
         return p;
     }
 }
