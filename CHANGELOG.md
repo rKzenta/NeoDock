@@ -5,6 +5,12 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-11
+
+### Added
+- Right-click menu on the docks in the settings sidebar: Items, Find on screen, Duplicate, Move up / Move down and
+  Remove dock (with the same confirmation).
+
 ## [1.1.2] - 2026-12-11
 
 ### Changed
@@ -42,7 +48,8 @@ All notable changes to NeoDock are documented here. The format follows
 - Per-user MSI installer (no administrator rights), optional start with Windows, single running instance.
 - NativeAOT build; GitHub Actions workflow that publishes the MSI for every `v*` tag.
 
-[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.1.3...HEAD
+[1.1.3]: https://github.com/rKzenta/NeoDock/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/rKzenta/NeoDock/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/rKzenta/NeoDock/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/rKzenta/NeoDock/compare/v1.0.1...v1.1.0
