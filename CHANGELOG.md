@@ -5,6 +5,11 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-11
+
+### Changed
+- Confirmation flyouts (remove dock, install update) now have a title, an explanation and a Cancel button.
+
 ## [1.1.1] - 2026-12-11
 
 ### Added
@@ -37,7 +42,8 @@ All notable changes to NeoDock are documented here. The format follows
 - Per-user MSI installer (no administrator rights), optional start with Windows, single running instance.
 - NativeAOT build; GitHub Actions workflow that publishes the MSI for every `v*` tag.
 
-[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/rKzenta/NeoDock/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/rKzenta/NeoDock/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/rKzenta/NeoDock/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/rKzenta/NeoDock/compare/v1.0.0...v1.0.1
