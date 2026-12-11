@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
     <!-- Single source of the version: assembly/file version, "NeoDock x.y.z" in the settings window and the MSI. -->
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
   </PropertyGroup>
 </Project>
