@@ -2,5 +2,9 @@
   <PropertyGroup>
     <!-- Single source of the version: assembly/file version, "NeoDock x.y.z" in the settings window and the MSI. -->
     <Version>1.1.0</Version>
+    <Product>NeoDock</Product>
+    <Authors>rKzenta</Authors>
+    <Copyright>Copyright (c) 2026 rKzenta</Copyright>
+    <RepositoryUrl>https://github.com/rKzenta/NeoDock</RepositoryUrl>
   </PropertyGroup>
 </Project>
