@@ -5,6 +5,8 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-11
+
 ### Added
 - Update check against GitHub Releases: automatic on start and once a day (can be turned off in *General*) and manual
   from the *About* page. A newer version is offered in the tray menu and on the *About* page; after confirmation the
@@ -35,7 +37,8 @@ All notable changes to NeoDock are documented here. The format follows
 - Per-user MSI installer (no administrator rights), optional start with Windows, single running instance.
 - NativeAOT build; GitHub Actions workflow that publishes the MSI for every `v*` tag.
 
-[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/rKzenta/NeoDock/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/rKzenta/NeoDock/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/rKzenta/NeoDock/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/rKzenta/NeoDock/releases/tag/v1.0.0
