@@ -1,81 +1,319 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Media;
+using NeoDock.Core;
 
 namespace NeoDock.App.Settings;
+
+/// <summary>Code points of the Segoe Fluent Icons / Segoe MDL2 Assets font used for every glyph in the UI.</summary>
+internal static class Glyphs
+{
+    public const string Back = "", Chevron = "", Add = "", Delete = "", Edit = "",
+        Up = "", Down = "", Folder = "", Gear = "", Info = "", Globe = "",
+        Pin = "", Power = "", Monitor = "", Color = "", Layers = "", Lock = "",
+        Zoom = "", Clock = "", FullScreen = "", Picture = "", Play = "", Undo = "",
+        Code = "", Rename = "", Document = "", Link = "", Command = "", Sync = "", List = "";
+
+    /// <summary>Arrow pointing at the screen edge the dock sits on.</summary>
+    public static string ForEdge(Edge edge) => edge switch
+    {
+        Edge.Left => "",
+        Edge.Top => "",
+        Edge.Right => "",
+        _ => "",
+    };
+
+    public static string ForKind(DockItemKind kind) => kind switch
+    {
+        DockItemKind.Program => Play,
+        DockItemKind.File => Document,
+        _ => Link,
+    };
+}
+
+/// <summary>A settings row in the Windows 11 style: optional glyph, title with a description underneath, and a control on the right.</summary>
+internal sealed class SettingsCard : Border
+{
+    private readonly TextBlock _description;
+
+    public SettingsCard(string? glyph, string title, string? description = null, Control? action = null, Action? click = null)
+    {
+        Classes.Add("card");
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+
+        if (glyph != null)
+        {
+            var g = SettingsControls.Glyph(glyph, 18);
+            g.Width = 32;
+            g.Margin = new Thickness(0, 0, 12, 0);
+            grid.Children.Add(g);
+        }
+
+        _description = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = !string.IsNullOrEmpty(description), Text = description };
+        _description.Classes.Add("secondary");
+        _description.Classes.Add("caption");
+        var text = new StackPanel
+        {
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { new TextBlock { Text = title, TextWrapping = Avalonia.Media.TextWrapping.Wrap }, _description },
+        };
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
+        if (action != null)
+        {
+            action.VerticalAlignment = VerticalAlignment.Center;
+            action.HorizontalAlignment = HorizontalAlignment.Right;
+            action.Margin = new Thickness(16, 0, 0, 0);
+            Grid.SetColumn(action, 2);
+            grid.Children.Add(action);
+        }
+
+        Child = grid;
+
+        if (click != null)
+        {
+            Classes.Add("clickable");
+            PointerReleased += (_, e) =>
+            {
+                if (e.InitialPressMouseButton == MouseButton.Left && new Rect(Bounds.Size).Contains(e.GetPosition(this))) click();
+            };
+        }
+    }
+
+    /// <summary>Keeps a long description (a file path) on one line, cut with an ellipsis.</summary>
+    public SettingsCard TrimDescription()
+    {
+        _description.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
+        _description.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        return this;
+    }
+
+    /// <summary>The secondary line under the title; hidden while empty.</summary>
+    public string? Description
+    {
+        get => _description.Text;
+        set
+        {
+            _description.Text = value;
+            _description.IsVisible = !string.IsNullOrEmpty(value);
+        }
+    }
+}
 
 /// <summary>Small code-built form controls shared by all settings pages.</summary>
 internal static class SettingsControls
 {
-    public static Control Heading(string text) =>
-        new TextBlock { Text = text, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 6, 0, 0) };
-
-    public static Control Row(string caption, Control content, double captionWidth = 160) => new StackPanel
+    public static TextBlock Glyph(string glyph, double size = 16)
     {
-        Orientation = Orientation.Horizontal,
-        Spacing = 8,
-        Children = { new TextBlock { Text = caption, Width = captionWidth, VerticalAlignment = VerticalAlignment.Center }, content },
-    };
+        var t = new TextBlock { Text = glyph, FontSize = size };
+        t.Classes.Add("glyph");
+        return t;
+    }
 
-    public static Control Slider(string caption, double min, double max, double value, Action<double> set, Action changed)
+    public static Control Section(string title)
     {
-        var text = new TextBlock { Width = 60, VerticalAlignment = VerticalAlignment.Center, Text = ((int)value).ToString() };
-        var slider = new Slider { Minimum = min, Maximum = max, Value = value, Width = 320 };
+        var t = new TextBlock { Text = title };
+        t.Classes.Add("section");
+        return t;
+    }
+
+    /// <summary>Stacks cards with a thin gap and rounds only the outer corners of the first and last one.</summary>
+    public static Control Group(params Control[] cards)
+    {
+        var panel = new StackPanel { Spacing = 2 };
+        for (var i = 0; i < cards.Length; i++)
+        {
+            if (cards[i] is Border b)
+            {
+                b.CornerRadius = new CornerRadius(i == 0 ? 6 : 2, i == 0 ? 6 : 2, i == cards.Length - 1 ? 6 : 2, i == cards.Length - 1 ? 6 : 2);
+            }
+
+            panel.Children.Add(cards[i]);
+        }
+
+        return panel;
+    }
+
+    public static Control Row(params Control[] controls)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        foreach (var c in controls) row.Children.Add(c);
+        return row;
+    }
+
+    public static SettingsCard SliderCard(string glyph, string title, string? description, double min, double max, double value,
+        string unit, Action<double> set, Action changed)
+    {
+        var text = new TextBlock { Width = 70, TextAlignment = Avalonia.Media.TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        text.Classes.Add("secondary");
+        void Show(double v) => text.Text = $"{(int)Math.Round(v)} {unit}".TrimEnd();
+
+        var slider = new Slider { Minimum = min, Maximum = max, Value = value, Width = 220, VerticalAlignment = VerticalAlignment.Center };
+        Show(value);
         slider.ValueChanged += (_, e) =>
         {
-            text.Text = ((int)e.NewValue).ToString();
+            Show(e.NewValue);
             set(e.NewValue);
             changed();
         };
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children = { new TextBlock { Text = caption, Width = 160, VerticalAlignment = VerticalAlignment.Center }, slider, text },
-        };
+        return new SettingsCard(glyph, title, description, Row(slider, text));
     }
 
-    public static Control Combo(string caption, string[] names, int selected, Action<int> set, Action changed)
+    public static SettingsCard ToggleCard(string glyph, string title, string? description, bool value, Action<bool> set, Action changed)
     {
-        var box = new ComboBox { ItemsSource = names, SelectedIndex = selected, MinWidth = 110 };
+        // The switch is the whole control: no On/Off caption and no reserved width for one.
+        var toggle = new ToggleSwitch { IsChecked = value, OnContent = "", OffContent = "", MinWidth = 0 };
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            set(toggle.IsChecked == true);
+            changed();
+        };
+        return new SettingsCard(glyph, title, description, toggle);
+    }
+
+    public static SettingsCard ComboCard(string glyph, string title, string? description, IReadOnlyList<string> names, int selected,
+        Action<int> set, Action changed)
+    {
+        var box = new ComboBox { ItemsSource = names, SelectedIndex = selected, MinWidth = 200 };
         box.SelectionChanged += (_, _) =>
         {
             if (box.SelectedIndex < 0) return;
             set(box.SelectedIndex);
             changed();
         };
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            Margin = new Thickness(0, 0, 14, 0),
-            Children = { new TextBlock { Text = caption, VerticalAlignment = VerticalAlignment.Center }, box },
-        };
+        return new SettingsCard(glyph, title, description, box);
     }
 
-    public static Control Check(string caption, bool value, Action<bool> set, Action changed)
+    /// <summary>One-of-N toggle buttons (the segmented control of Windows 11 settings).</summary>
+    public static Control Segmented(IReadOnlyList<string> labels, int selected, Action<int> set)
     {
-        var box = new CheckBox { Content = caption, IsChecked = value };
-        box.IsCheckedChanged += (_, _) =>
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        var buttons = new List<ToggleButton>();
+        var current = selected;
+        for (var i = 0; i < labels.Count; i++)
         {
-            set(box.IsChecked == true);
-            changed();
-        };
-        return box;
+            var index = i;
+            var button = new ToggleButton { Content = labels[i], IsChecked = i == selected };
+            button.Classes.Add("seg");
+            button.Click += (_, _) =>
+            {
+                // Clicking the active segment would switch it off; it stays on.
+                foreach (var other in buttons) other.IsChecked = other == button;
+                if (current == index) return;
+                current = index;
+                set(index);
+            };
+            buttons.Add(button);
+            row.Children.Add(button);
+        }
+
+        return row;
     }
 
-    public static Button Button(string text, Action click)
+    public static Button TextButton(string text, Action click, string? glyph = null)
     {
-        var b = new Button { Content = text };
+        var b = new Button();
+        if (glyph == null)
+        {
+            b.Content = text;
+        }
+        else
+        {
+            b.Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children = { Glyph(glyph, 14), new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } },
+            };
+        }
+
         b.Click += (_, _) => click();
         return b;
     }
 
-    /// <summary>Text box bound to a model value; <paramref name="set"/> runs on every edit.</summary>
-    public static TextBox Text(string? value, Action<string> set, double width = 440)
+    public static Button AccentButton(string text, Action click, string? glyph = null)
     {
-        var box = new TextBox { Text = value ?? "", Width = width };
+        var b = TextButton(text, click, glyph);
+        b.Classes.Add("accent");
+        return b;
+    }
+
+    public static Button DangerButton(string text, Action click, string? glyph = null)
+    {
+        var b = TextButton(text, click, glyph);
+        b.Classes.Add("danger");
+        return b;
+    }
+
+    /// <summary>A flat button showing only a glyph, with its meaning as a tooltip.</summary>
+    public static Button IconButton(string glyph, string tooltip, Action click)
+    {
+        var b = new Button { Content = Glyph(glyph, 14), Padding = new Thickness(10, 8) };
+        b.Classes.Add("flat");
+        ToolTip.SetTip(b, tooltip);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    /// <summary>A button that asks "are you sure" in a small flyout before running a destructive action.</summary>
+    public static Button ConfirmButton(string text, string question, string confirm, Action onConfirm, string? glyph = null)
+    {
+        var button = TextButton(text, () => { }, glyph);
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        flyout.Content = new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock { Text = question },
+                DangerButton(confirm, () =>
+                {
+                    flyout.Hide();
+                    onConfirm();
+                }),
+            },
+        };
+        button.Flyout = flyout;
+        return button;
+    }
+
+    /// <summary>A note with an accent glyph; <paramref name="action"/> is an optional button on the right.</summary>
+    public static SettingsCard InfoBar(string text, Control? action = null)
+    {
+        var card = new SettingsCard(Glyphs.Info, text, null, action);
+        card.MinHeight = 48;
+        return card;
+    }
+
+    public static Control EmptyState(string glyph, string title, string? hint)
+    {
+        var icon = Glyph(glyph, 40);
+        icon.Classes.Add("secondary");
+        var panel = new StackPanel
+        {
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 48),
+            Children = { icon, new TextBlock { Text = title, FontSize = 18, FontWeight = Avalonia.Media.FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center } },
+        };
+        if (!string.IsNullOrEmpty(hint))
+        {
+            var h = new TextBlock { Text = hint, TextAlignment = Avalonia.Media.TextAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 380 };
+            h.Classes.Add("secondary");
+            panel.Children.Add(h);
+        }
+
+        return panel;
+    }
+
+    /// <summary>Text box bound to a model value; <paramref name="set"/> runs on every edit.</summary>
+    public static TextBox Text(string? value, Action<string> set, double width = 300, string? watermark = null)
+    {
+        var box = new TextBox { Text = value ?? "", Width = width, PlaceholderText = watermark };
         box.TextChanged += (_, _) => set(box.Text ?? "");
         return box;
     }

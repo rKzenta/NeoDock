@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using NeoDock.App.Settings;
 using NeoDock.Core;
 using NeoDock.Core.Platform;
 using ILauncher = NeoDock.Core.Platform.ILauncher;
@@ -221,7 +222,7 @@ public sealed class DockWindow : Window
                 VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        ToolTip.SetTip(box, "Empty dock — drop files here or click to add");
+        ToolTip.SetTip(box, Loc.S.EmptyDockTip);
         ToolTip.SetPlacement(box, _config.Edge switch
         {
             Edge.Bottom => PlacementMode.Top,
@@ -238,32 +239,62 @@ public sealed class DockWindow : Window
         return box;
     }
 
-    private ContextMenu BuildMenu()
+    private static MenuItem MenuEntry(string header, string glyph, Action click)
     {
-        var dock = new MenuItem { Header = "Dock settings…" };
-        dock.Click += (_, _) => ShowSettings();
-        var all = new MenuItem { Header = "NeoDock settings…" };
-        all.Click += (_, _) => _manager.ShowSettings();
-        var exit = new MenuItem { Header = "Exit NeoDock" };
-        exit.Click += (_, _) => _manager.Shutdown();
-        return new ContextMenu { ItemsSource = new Control[] { dock, all, new Separator(), exit } };
+        var entry = new MenuItem { Header = header, Icon = SettingsControls.Glyph(glyph, 14) };
+        entry.Click += (_, _) => click();
+        return entry;
     }
 
-    private ContextMenu BuildItemMenu(DockItem item)
+    private ContextMenu BuildMenu()
     {
-        var edit = new MenuItem { Header = "Edit item…" };
-        edit.Click += (_, _) => _manager.ShowSettings(_config, item);
-        var remove = new MenuItem { Header = "Remove item" };
-        remove.Click += (_, _) =>
+        var s = Loc.S;
+        return new ContextMenu
         {
-            _config.Items.Remove(item);
-            OnItemsEdited();
+            ItemsSource = new Control[]
+            {
+                MenuEntry(s.MenuDockSettings, Glyphs.Gear, ShowSettings),
+                MenuEntry(s.MenuAppSettings, Glyphs.Gear, () => _manager.ShowSettings()),
+                new Separator(),
+                MenuEntry(s.MenuExit, Glyphs.Power, _manager.Shutdown),
+            },
         };
-        var dock = new MenuItem { Header = "Dock settings…" };
-        dock.Click += (_, _) => ShowSettings();
-        var exit = new MenuItem { Header = "Exit NeoDock" };
-        exit.Click += (_, _) => _manager.Shutdown();
-        return new ContextMenu { ItemsSource = new Control[] { edit, remove, new Separator(), dock, exit } };
+    }
+
+    private ContextMenu BuildItemMenu(ItemView view)
+    {
+        var s = Loc.S;
+        var item = view.Item;
+        var locate = MenuEntry(s.OpenFileLocation, Glyphs.Folder, () => _manager.RevealTarget(item));
+        locate.IsVisible = item.Kind != DockItemKind.Link;
+        var menu = new ContextMenu
+        {
+            ItemsSource = new Control[]
+            {
+                MenuEntry(s.MenuOpen, Glyphs.Play, () => Activate(view)),
+                locate,
+                new Separator(),
+                MenuEntry(s.MenuEditItem, Glyphs.Edit, () => _manager.ShowSettings(_config, item)),
+                MenuEntry(s.MenuRemoveItem, Glyphs.Delete, () =>
+                {
+                    _config.Items.Remove(item);
+                    OnItemsEdited();
+                }),
+                new Separator(),
+                MenuEntry(s.MenuDockSettings, Glyphs.Gear, ShowSettings),
+                MenuEntry(s.MenuExit, Glyphs.Power, _manager.Shutdown),
+            },
+        };
+        // Whether the file exists can change while the dock runs, so look when the menu opens.
+        menu.Opening += (_, _) => locate.IsEnabled = _manager.LocateTarget(item) != null;
+        return menu;
+    }
+
+    /// <summary>Rebuilds every context menu after the UI language changed.</summary>
+    public void RebuildMenus()
+    {
+        _bar.ContextMenu = TrackMenu(BuildMenu());
+        foreach (var view in _views) view.Control.ContextMenu = TrackMenu(BuildItemMenu(view));
     }
 
     /// <summary>Remembers the open menu so the poll can keep the dock raised and dismiss it on outside clicks.</summary>
@@ -861,7 +892,7 @@ public sealed class DockWindow : Window
                 host.Opacity = 1;
                 owner.DragEnd(this, false);
             };
-            host.ContextMenu = owner.TrackMenu(owner.BuildItemMenu(item));
+            host.ContextMenu = owner.TrackMenu(owner.BuildItemMenu(this));
             Control = host;
         }
 

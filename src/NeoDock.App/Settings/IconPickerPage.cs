@@ -14,7 +14,7 @@ internal static class IconPickerPage
     private const int BatchSize = 24;
 
     public static SettingsWindow.Page Create(SettingsWindow w, DockConfig dock, DockItem item, string file) =>
-        new(() => "Choose icon",
+        new(() => Loc.S.ChooseIconTitle,
             () => Build(w, dock, item, file),
             () => w.Manager.Config.Docks.Contains(dock) && dock.Items.Contains(item), dock);
 
@@ -31,33 +31,37 @@ internal static class IconPickerPage
     private static Control Build(SettingsWindow w, DockConfig dock, DockItem item, string file)
     {
         var manager = w.Manager;
+        var s = Loc.S;
         var count = manager.Icons.CountIcons(file);
         var current = Split(item.IconPath);
         var selected = string.Equals(current.File, file, StringComparison.OrdinalIgnoreCase) ? current.Index : -1;
 
-        var p = new StackPanel { Spacing = 8 };
-        p.Children.Add(new TextBlock { Text = file, Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
+        var p = new StackPanel { Spacing = 12 };
 
+        // The file being browsed, and one-click switches to the system icon libraries.
         var quick = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         foreach (var name in new[] { "shell32.dll", "imageres.dll" })
         {
             var path = @"%SystemRoot%\System32\" + name;
-            quick.Children.Add(SettingsControls.Button(name, () =>
+            quick.Children.Add(SettingsControls.TextButton(name, () =>
             {
                 w.Pop(); // replace this picker so one click on an icon returns to the item
                 w.Push(Create(w, dock, item, path));
             }));
         }
 
-        p.Children.Add(quick);
+        p.Children.Add(new SettingsCard(Glyphs.Picture, file, s.PickerHint, quick).TrimDescription());
+
         if (count == 0)
         {
-            p.Children.Add(new TextBlock { Text = "No icons found in this file.", Opacity = 0.6 });
+            p.Children.Add(SettingsControls.EmptyState(Glyphs.Picture, s.NoIcons, null));
             return p;
         }
 
         var grid = new WrapPanel();
-        p.Children.Add(new ScrollViewer { MaxHeight = 380, Content = grid });
+        var frame = new Border { Padding = new Thickness(10), Child = new ScrollViewer { MaxHeight = 420, Content = grid } };
+        frame.Classes.Add("card");
+        p.Children.Add(frame);
 
         var next = 0;
         void AddBatch()
@@ -72,11 +76,15 @@ internal static class IconPickerPage
                 if (bmp != null) image.Source = IconImages.ToAvalonia(bmp);
                 var cell = new Button
                 {
-                    Width = CellIcon + 16, Height = CellIcon + 16, Margin = new Thickness(2), Padding = new Thickness(0),
+                    Width = CellIcon + 18,
+                    Height = CellIcon + 18,
+                    Margin = new Thickness(2),
                     HorizontalContentAlignment = HorizontalAlignment.Center,
+                    VerticalContentAlignment = VerticalAlignment.Center,
                     Content = image,
-                    Background = index == selected ? Brushes.DodgerBlue : Brushes.Transparent,
                 };
+                cell.Classes.Add("cell");
+                if (index == selected) cell.Classes.Add("selected");
                 ToolTip.SetTip(cell, index.ToString());
                 cell.Click += (_, _) =>
                 {

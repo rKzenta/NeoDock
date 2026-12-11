@@ -29,6 +29,6 @@ public static class ScreenResolver
     public static string Describe(Screen screen, int index)
     {
         var name = DeviceName(screen)?.TrimStart('\\', '.') ?? "?";
-        return $"{index + 1}: {name} {screen.Bounds.Width}×{screen.Bounds.Height}{(screen.IsPrimary ? " (primary)" : "")}";
+        return $"{index + 1}: {name} {screen.Bounds.Width}×{screen.Bounds.Height}{(screen.IsPrimary ? $" ({Loc.S.Primary})" : "")}";
     }
 }

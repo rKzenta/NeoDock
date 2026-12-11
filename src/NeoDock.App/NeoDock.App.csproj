@@ -30,6 +30,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Also shown inside the app (sidebar, About page, tray), not only as the exe icon. -->
+    <AvaloniaResource Include="Assets\NeoDock.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\NeoDock.Core\NeoDock.Core.csproj" />
     <ProjectReference Include="..\NeoDock.Platform.Windows\NeoDock.Platform.Windows.csproj" />
   </ItemGroup>

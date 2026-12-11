@@ -2,9 +2,145 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NeoDock.App.App"
              RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+    <!-- "Default" follows the Windows light/dark setting. -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="NdWindowBackground" Color="#F3F3F3" />
+                    <SolidColorBrush x:Key="NdCardBackground" Color="#B3FFFFFF" />
+                    <SolidColorBrush x:Key="NdCardHover" Color="#80F6F6F6" />
+                    <SolidColorBrush x:Key="NdCardBorder" Color="#14000000" />
+                    <SolidColorBrush x:Key="NdSecondaryText" Color="#9E000000" />
+                    <SolidColorBrush x:Key="NdHover" Color="#0A000000" />
+                    <SolidColorBrush x:Key="NdPressed" Color="#06000000" />
+                    <SolidColorBrush x:Key="NdNavSelected" Color="#0F000000" />
+                    <SolidColorBrush x:Key="NdDangerText" Color="#C42B1C" />
+                    <SolidColorBrush x:Key="NdAccent" Color="{DynamicResource SystemAccentColor}" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="NdWindowBackground" Color="#202020" />
+                    <SolidColorBrush x:Key="NdCardBackground" Color="#0DFFFFFF" />
+                    <SolidColorBrush x:Key="NdCardHover" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="NdCardBorder" Color="#19000000" />
+                    <SolidColorBrush x:Key="NdSecondaryText" Color="#C5FFFFFF" />
+                    <SolidColorBrush x:Key="NdHover" Color="#0FFFFFFF" />
+                    <SolidColorBrush x:Key="NdPressed" Color="#0AFFFFFF" />
+                    <SolidColorBrush x:Key="NdNavSelected" Color="#19FFFFFF" />
+                    <SolidColorBrush x:Key="NdDangerText" Color="#FF99A4" />
+                    <SolidColorBrush x:Key="NdAccent" Color="{DynamicResource SystemAccentColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
 
     <Application.Styles>
         <FluentTheme />
+
+        <Style Selector=":is(Window).settings">
+            <Setter Property="Background" Value="{DynamicResource NdWindowBackground}" />
+        </Style>
+
+        <!-- Segoe Fluent Icons ships with Windows 11; Segoe MDL2 Assets is the Windows 10 name of the same glyph set. -->
+        <Style Selector="TextBlock.glyph">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.secondary">
+            <Setter Property="Foreground" Value="{DynamicResource NdSecondaryText}" />
+        </Style>
+        <Style Selector="TextBlock.caption">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="2,22,0,6" />
+        </Style>
+        <Style Selector="TextBlock.danger">
+            <Setter Property="Foreground" Value="{DynamicResource NdDangerText}" />
+        </Style>
+
+        <Style Selector=":is(Border).card">
+            <Setter Property="Background" Value="{DynamicResource NdCardBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource NdCardBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="MinHeight" Value="58" />
+        </Style>
+        <Style Selector=":is(Border).card.clickable">
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector=":is(Border).card.clickable:pointerover">
+            <Setter Property="Background" Value="{DynamicResource NdCardHover}" />
+        </Style>
+
+        <!-- Flat buttons: breadcrumbs, row actions, navigation entries. -->
+        <Style Selector="Button.flat">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NdHover}" />
+        </Style>
+        <Style Selector="Button.flat:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NdPressed}" />
+        </Style>
+        <Style Selector="Button.flat:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.flat:disabled">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+        <Style Selector="Button.nav">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Margin" Value="0,1" />
+        </Style>
+        <Style Selector="Button.nav.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NdNavSelected}" />
+        </Style>
+
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="#C42B1C" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#D6402F" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#A82416" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+
+        <!-- Icon picker cell: a flat tile whose selected state is an accent outline. -->
+        <Style Selector="Button.cell">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="Button.cell:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NdHover}" />
+        </Style>
+        <Style Selector="Button.cell.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource NdAccent}" />
+            <Setter Property="Background" Value="{DynamicResource NdNavSelected}" />
+        </Style>
+
+        <Style Selector="ToggleButton.seg">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="MinWidth" Value="70" />
+        </Style>
     </Application.Styles>
 </Application>

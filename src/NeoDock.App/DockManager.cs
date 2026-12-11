@@ -26,6 +26,10 @@ public sealed class DockManager
         _shortcuts = shortcuts;
         _reserver = reserver;
         AutoStart = autoStart;
+        Loc.Changed += () =>
+        {
+            foreach (var w in _windows) w.RebuildMenus();
+        };
     }
 
     public AppConfig Config { get; }
@@ -55,7 +59,7 @@ public sealed class DockManager
         // Prefer an edge no dock uses yet so the new dock is visible and not stacked on another.
         var used = Config.Docks.Select(d => d.Edge).ToHashSet();
         var edge = new[] { Edge.Bottom, Edge.Top, Edge.Left, Edge.Right }.Cast<Edge?>().FirstOrDefault(e => !used.Contains(e!.Value)) ?? Edge.Bottom;
-        var dock = new DockConfig { Name = $"{edge} dock", Edge = edge };
+        var dock = new DockConfig { Name = Loc.S.NewDockNames[(int)edge], Edge = edge };
         Config.Docks.Add(dock);
 
         var window = OpenWindow(dock);
@@ -121,8 +125,92 @@ public sealed class DockManager
         if (dock != null) _settings.GoTo(dock, item, itemsPage);
     }
 
+    /// <summary>Opens the settings window on a named page; used by the <c>--settings</c> command-line switch.</summary>
+    public void ShowSettingsPage(string page)
+    {
+        var dock = Config.Docks.FirstOrDefault();
+        switch (page)
+        {
+            case "items": ShowSettings(dock, null, true); break;
+            case "item": ShowSettings(dock, dock?.Items.FirstOrDefault()); break;
+            case "general" or "about":
+                ShowSettings();
+                _settings?.ShowPage(page);
+                break;
+            default: ShowSettings(dock); break;
+        }
+    }
+
     public void Shutdown() => (Avalonia.Application.Current?.ApplicationLifetime as
         Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown();
+
+    /// <summary>Stores the UI language (null = follow Windows) and switches every open window to it.</summary>
+    public void SetLanguage(string? language)
+    {
+        Config.Language = language;
+        Loc.Apply(language);
+        Save();
+    }
+
+    public void OpenUrl(string url)
+    {
+        try
+        {
+            _launcher.OpenUrl(url);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"Opening '{url}' failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The file or folder that "Open file location" selects for an item, or null when there is none
+    /// (links, <c>shell:</c> names, missing files). A shortcut item points at its target, not at the .lnk.
+    /// </summary>
+    public string? LocateTarget(DockItem item)
+    {
+        if (item.Kind == DockItemKind.Link) return null;
+        var path = Environment.ExpandEnvironmentVariables(item.Path.Trim().Trim('"'));
+        if (string.IsNullOrWhiteSpace(path) || path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) return null;
+
+        if (Shortcuts.IsShortcut(path) && File.Exists(path))
+        {
+            if (_shortcuts.Resolve(path) is { Kind: not DockItemKind.Link } target)
+            {
+                var inner = Environment.ExpandEnvironmentVariables(target.Path.Trim('"'));
+                if (File.Exists(inner) || Directory.Exists(inner)) return inner;
+            }
+
+            return path; // the shortcut file itself when it cannot be followed
+        }
+
+        if (File.Exists(path) || Directory.Exists(path)) return System.IO.Path.GetFullPath(path);
+
+        // A bare name such as notepad.exe is found the way the shell would: through PATH.
+        if (path.IndexOfAny(['\\', '/']) >= 0) return null;
+        var names = System.IO.Path.HasExtension(path) ? new[] { path } : new[] { path + ".exe", path };
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (var name in names)
+            {
+                try
+                {
+                    var candidate = System.IO.Path.Combine(dir.Trim().Trim('"'), name);
+                    if (File.Exists(candidate)) return candidate;
+                }
+                catch (ArgumentException)
+                {
+                    // A malformed PATH entry is skipped.
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Opens Explorer with the item's target selected; false when there is nothing to show.</summary>
+    public bool RevealTarget(DockItem item) => LocateTarget(item) is { } path && _launcher.Reveal(path);
 
     public IImage? LoadIcon(DockItem item, int size) => IconImages.Load(Icons, item, size);
 

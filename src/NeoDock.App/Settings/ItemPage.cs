@@ -11,7 +11,7 @@ namespace NeoDock.App.Settings;
 internal static class ItemPage
 {
     public static SettingsWindow.Page Create(SettingsWindow w, DockConfig dock, DockItem item) =>
-        new(() => string.IsNullOrWhiteSpace(item.Label) ? "New item" : item.Label,
+        new(() => string.IsNullOrWhiteSpace(item.Label) ? Loc.S.NewItem : item.Label,
             () => Build(w, dock, item),
             () => w.Manager.Config.Docks.Contains(dock) && dock.Items.Contains(item), dock);
 
@@ -20,110 +20,165 @@ internal static class ItemPage
     private static Control Build(SettingsWindow w, DockConfig dock, DockItem item)
     {
         var manager = w.Manager;
-        var preview = new Image { Width = 48, Height = 48, HorizontalAlignment = HorizontalAlignment.Left };
-        void UpdatePreview() => preview.Source = manager.LoadIcon(item, 48);
+        var s = Loc.S;
+        var preview = new Image { Width = 56, Height = 56 };
+        SettingsCard? locate = null;
+        Button? locateButton = null;
+
+        void UpdatePreview() => preview.Source = manager.LoadIcon(item, 56);
+
+        void UpdateLocate()
+        {
+            if (locate == null || locateButton == null) return;
+            var target = manager.LocateTarget(item);
+            locate.Description = target ?? s.FileNotFound;
+            locateButton.IsEnabled = target != null;
+        }
+
         void Changed() => manager.DockChanged(dock);
 
+        // Header: icon preview and name
         var label = SettingsControls.Text(item.Label, v =>
         {
             item.Label = v;
-            w.RefreshCrumbs();
+            w.RefreshHeader();
             Changed();
-        });
+        }, 360, s.ItemName);
+        var hero = new Border { Padding = new Thickness(20, 16) };
+        hero.Classes.Add("card");
+        hero.Child = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 20,
+            Children = { preview, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4, Children = { SmallCaption(s.ItemName), label } } },
+        };
+
+        var p = new StackPanel();
+        p.Children.Add(hero);
+
+        // Target
+        p.Children.Add(SettingsControls.Section(s.Target));
+        var cards = new List<Control>
+        {
+            SettingsControls.ComboCard(Glyphs.Document, s.ItemType, null, s.KindNames, (int)item.Kind, i =>
+            {
+                if (i == (int)item.Kind) return;
+                item.Kind = (DockItemKind)i;
+                Changed();
+                w.Refresh(); // the cards below depend on the type
+            }, () => { }),
+        };
+
         var path = SettingsControls.Text(item.Path, v =>
         {
             item.Path = v;
             UpdatePreview();
+            UpdateLocate();
             Changed();
-        }, 340);
-        var args = SettingsControls.Text(item.Arguments, v => { item.Arguments = Nullable(v); Changed(); });
-        var workDir = SettingsControls.Text(item.WorkingDirectory, v => { item.WorkingDirectory = Nullable(v); Changed(); });
-        var icon = SettingsControls.Text(item.IconPath, v =>
-        {
-            item.IconPath = Nullable(v);
-            UpdatePreview();
-            Changed();
-        }, 340);
+        }, item.Kind switch { DockItemKind.Link => 360, DockItemKind.File => 260, _ => 300 });
 
-        var kind = new ComboBox { ItemsSource = KindNames, SelectedIndex = (int)item.Kind, MinWidth = 160 };
-        kind.SelectionChanged += (_, _) =>
-        {
-            if (kind.SelectedIndex < 0 || kind.SelectedIndex == (int)item.Kind) return;
-            item.Kind = (DockItemKind)kind.SelectedIndex;
-            Changed();
-            w.Refresh(); // the rows below depend on the type
-        };
-
-        var p = new StackPanel { Spacing = 8 };
-        p.Children.Add(SettingsControls.Row("Icon", preview, 100));
-        p.Children.Add(SettingsControls.Row("Type", kind, 100));
-        p.Children.Add(SettingsControls.Row("Label", label, 100));
         switch (item.Kind)
         {
             case DockItemKind.Program:
-                p.Children.Add(SettingsControls.Row("Program", WithBrowse(w, path, "Choose program", null), 100));
-                p.Children.Add(SettingsControls.Row("Arguments", args, 100));
-                p.Children.Add(SettingsControls.Row("Working dir", workDir, 100));
-                p.Children.Add(SettingsControls.Check("Run as administrator", item.RunAsAdmin, v => item.RunAsAdmin = v, Changed));
+                cards.Add(new SettingsCard(Glyphs.Play, s.Program, s.ProgramDesc,
+                    SettingsControls.Row(path, BrowseButton(w, path, s.ChooseProgram, null))));
+                cards.Add(new SettingsCard(Glyphs.Command, s.Arguments, s.ArgumentsDesc,
+                    SettingsControls.Text(item.Arguments, v => { item.Arguments = Nullable(v); Changed(); }, 300)));
+                var workDir = SettingsControls.Text(item.WorkingDirectory, v => { item.WorkingDirectory = Nullable(v); Changed(); }, 260);
+                cards.Add(new SettingsCard(Glyphs.Folder, s.WorkingDir, s.WorkingDirDesc,
+                    SettingsControls.Row(workDir, FolderButton(w, workDir, s.ChooseFolder))));
+                cards.Add(SettingsControls.ToggleCard(Glyphs.Lock, s.RunAsAdmin, s.RunAsAdminDesc, item.RunAsAdmin, v => item.RunAsAdmin = v, Changed));
                 break;
             case DockItemKind.File:
-                p.Children.Add(SettingsControls.Row("File or folder", WithBrowse(w, path, "Choose file", null, folder: true), 100));
+                cards.Add(new SettingsCard(Glyphs.Document, s.FileOrFolder, s.FileOrFolderDesc,
+                    SettingsControls.Row(path, BrowseButton(w, path, s.ChooseFile, null), FolderButton(w, path, s.ChooseFolder))));
                 break;
             default:
-                p.Children.Add(SettingsControls.Row("URL", path, 100));
+                cards.Add(new SettingsCard(Glyphs.Link, s.Url, s.UrlDesc, path));
                 break;
         }
 
-        var iconRow = (StackPanel)WithBrowse(w, icon, "Choose icon",
-            [new FilePickerFileType("Icons and images") { Patterns = ["*.ico", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.exe", "*.dll", "*.icl", "*.cpl", "*.ocx"] }],
-            onPicked: picked =>
-            {
-                // Files holding several icons open the picker right away.
-                if (manager.Icons.CountIcons(picked) > 1) w.Push(IconPickerPage.Create(w, dock, item, picked));
-            });
-        iconRow.Children.Add(SettingsControls.Button("Pick…", () =>
+        if (item.Kind != DockItemKind.Link)
         {
-            var file = IconPickerPage.Split(item.IconPath).File;
-            if (string.IsNullOrWhiteSpace(file)) file = item.Kind == DockItemKind.Program ? item.Path.Trim('"') : "";
-            if (string.IsNullOrWhiteSpace(file)) file = @"%SystemRoot%\System32\shell32.dll";
-            w.Push(IconPickerPage.Create(w, dock, item, file));
-        }));
-        p.Children.Add(SettingsControls.Row("Icon path", iconRow, 100));
+            locateButton = SettingsControls.TextButton(s.Open, () => manager.RevealTarget(item));
+            locate = new SettingsCard(Glyphs.Folder, s.OpenFileLocation, null, locateButton).TrimDescription();
+            cards.Add(locate);
+            UpdateLocate();
+        }
 
+        p.Children.Add(SettingsControls.Group([.. cards]));
+
+        // A leftover shortcut path can be turned into a self-contained item.
         if (Shortcuts.IsShortcut(item.Path))
         {
-            var note = new TextBlock { Text = "This item points at a shortcut file.", Opacity = 0.6 };
-            p.Children.Add(note);
-            p.Children.Add(SettingsControls.Button("Convert to standalone item", () =>
+            var note = SettingsControls.InfoBar(s.ShortcutNote, SettingsControls.TextButton(s.ConvertToStandalone, () =>
             {
                 if (manager.ConvertShortcut(item))
                 {
                     Changed();
                     w.Refresh();
                 }
-                else
-                {
-                    note.Text = "The shortcut could not be read.";
-                }
             }));
+            note.Margin = new Thickness(0, 8, 0, 0);
+            p.Children.Add(note);
         }
 
-        p.Children.Add(SettingsControls.Button("Remove item", () =>
+        // Icon
+        p.Children.Add(SettingsControls.Section(s.IconSection));
+        var icon = SettingsControls.Text(item.IconPath, v =>
+        {
+            item.IconPath = Nullable(v);
+            UpdatePreview();
+            Changed();
+        }, 230);
+        var iconTypes = new[]
+        {
+            new FilePickerFileType(s.IconFilesFilter)
+            {
+                Patterns = ["*.ico", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.exe", "*.dll", "*.icl", "*.cpl", "*.ocx"],
+            },
+        };
+        var browseIcon = BrowseButton(w, icon, s.ChooseIconTitle, iconTypes, picked =>
+        {
+            // Files holding several icons open the picker right away.
+            if (manager.Icons.CountIcons(picked) > 1) w.Push(IconPickerPage.Create(w, dock, item, picked));
+        });
+        var pick = SettingsControls.TextButton(s.Choose, () =>
+        {
+            var file = IconPickerPage.Split(item.IconPath).File;
+            if (string.IsNullOrWhiteSpace(file)) file = item.Kind == DockItemKind.Program ? item.Path.Trim('"') : "";
+            if (string.IsNullOrWhiteSpace(file)) file = @"%SystemRoot%\System32\shell32.dll";
+            w.Push(IconPickerPage.Create(w, dock, item, file));
+        });
+        p.Children.Add(SettingsControls.Group(
+            new SettingsCard(Glyphs.Picture, s.IconFile, s.IconFileDesc,
+                SettingsControls.Row(icon, browseIcon, SettingsControls.IconButton(Glyphs.Undo, s.ResetIcon, () => icon.Text = ""))),
+            new SettingsCard(Glyphs.Color, s.IconsFromFile, s.IconsFromFileDesc, pick)));
+
+        var remove = new SettingsCard(Glyphs.Delete, s.RemoveItem, s.RemoveItemDesc, SettingsControls.DangerButton(s.Remove, () =>
         {
             dock.Items.Remove(item);
             Changed();
             w.Pop();
-            w.Refresh();
         }));
+        remove.Margin = new Thickness(0, 28, 0, 0);
+        p.Children.Add(remove);
+
         UpdatePreview();
         return p;
     }
 
-    private static readonly string[] KindNames = ["Program", "File or folder", "Link"];
-
-    private static Control WithBrowse(SettingsWindow w, TextBox box, string title, IReadOnlyList<FilePickerFileType>? types, bool folder = false, Action<string>? onPicked = null)
+    private static TextBlock SmallCaption(string text)
     {
-        var browse = SettingsControls.Button("Browse…", () => { });
+        var t = new TextBlock { Text = text };
+        t.Classes.Add("secondary");
+        t.Classes.Add("caption");
+        return t;
+    }
+
+    private static Button BrowseButton(SettingsWindow w, TextBox box, string title, IReadOnlyList<FilePickerFileType>? types, Action<string>? onPicked = null)
+    {
+        var browse = SettingsControls.TextButton(Loc.S.Browse, () => { });
         browse.Click += async (_, _) =>
         {
             var files = await w.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, FileTypeFilter = types });
@@ -133,18 +188,17 @@ internal static class ItemPage
                 onPicked?.Invoke(picked);
             }
         };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { box, browse } };
-        if (folder)
-        {
-            var pick = SettingsControls.Button("Folder…", () => { });
-            pick.Click += async (_, _) =>
-            {
-                var folders = await w.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose folder" });
-                if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } picked) box.Text = picked;
-            };
-            row.Children.Add(pick);
-        }
+        return browse;
+    }
 
-        return row;
+    private static Button FolderButton(SettingsWindow w, TextBox box, string title)
+    {
+        var pick = SettingsControls.TextButton(Loc.S.Folder, () => { });
+        pick.Click += async (_, _) =>
+        {
+            var folders = await w.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
+            if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } picked) box.Text = picked;
+        };
+        return pick;
     }
 }
