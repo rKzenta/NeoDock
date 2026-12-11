@@ -5,6 +5,15 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Theme setting in *General*: System default, Light, Dark or Neon. Neon is a dark violet look with a pink accent, a neon
+  bar on the selected sidebar entry and a soft glow on the page title.
+
+### Changed
+- New app icon: three glasses on a neon tray, drawn as pixel art with hand-tuned 16 and 32 px frames so it stays sharp
+  in the tray and the taskbar.
+- README: animated banner and restyled badges.
+
 ## [1.1.3] - 2026-12-11
 
 ### Added

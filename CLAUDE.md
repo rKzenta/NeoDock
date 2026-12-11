@@ -19,6 +19,7 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
 - `src/NeoDock.Core` — platform-agnostic models, JSON config, interfaces.
 - `src/NeoDock.Platform.Windows` — Win32 implementations of the Core interfaces.
 - `src/NeoDock.App` — Avalonia UI (WinExe, NativeAOT): `DockManager` (docks, config, settings window), `DockWindow` (one per dock), `SettingsWindow` (sidebar + breadcrumb page stack) + `Settings/` pages with the `SettingsControls` / `SettingsCard` building blocks, `Localization/` (`Strings`, `Loc`), `IconImages`, `AppIcon`.
+- `tools/icon/neodock_icon.py` generates `Assets/NeoDock.ico` and `docs/images/icon.png`; `tools/readme/neodock_banner.py` generates `docs/images/banner.svg` (see `docs/building.md`).
 
 ## Build and publish
 
@@ -93,6 +94,10 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
 - Settings look: Windows 11 style. Theme brushes (`Nd*`) and the `card` / `flat` / `nav` / `danger` / `cell` classes live in `App.axaml`; glyphs are
   Segoe Fluent Icons code points in `Glyphs`. Style selectors must be `:is(Border).card`, not `Border.card`: `SettingsCard` is a `Border` subclass and a plain
   type selector matches the exact type only. Mica is requested with a solid themed fallback.
+- Themes: `AppConfig.Theme` is `null` (follow Windows), `"light"`, `"dark"` or `"neon"`, applied by `Themes.Apply` (startup and `DockManager.SetTheme`).
+  `Themes.Neon` is a custom `ThemeVariant` inheriting Dark, with its own `Nd*` dictionary in `App.axaml`. `FluentTheme.Palettes` throws for any variant
+  but Light/Dark, so the pink accent is put into the Dark palette while neon is active and removed otherwise. `SettingsWindow.ApplyTheme` sets the
+  `neon` class (title glow, nav bar, card hover edge) and drops Mica for neon. A debug build can take several seconds before the settings window paints.
 - "Open file location": `DockManager.LocateTarget` (follows shortcuts to their target, searches `PATH` for bare names, null for links and `shell:`) and
   `ILauncher.Reveal` (`SHParseDisplayName` + `SHOpenFolderAndSelectItems`, `explorer /select` as fallback).
 - Do not run `python` here, not even `python -`: the Store stub waits for input and hangs the shell call.

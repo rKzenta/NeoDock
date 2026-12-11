@@ -1,15 +1,17 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="96" alt="NeoDock icon">
+<img src="docs/images/banner.svg" width="100%" alt="NeoDock: a fast, lightweight dock launcher for Windows">
+
+<img src="docs/images/icon.png" width="72" alt="NeoDock icon: three glasses on a neon tray">
 
 # NeoDock
 
 **A fast, lightweight dock launcher for Windows.**
 
-[![Latest release](https://img.shields.io/github/v/release/rKzenta/NeoDock)](https://github.com/rKzenta/NeoDock/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/rKzenta/NeoDock/total)](https://github.com/rKzenta/NeoDock/releases)
-[![License: MIT](https://img.shields.io/github/license/rKzenta/NeoDock)](LICENSE)
-![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+[![Latest release](https://img.shields.io/github/v/release/rKzenta/NeoDock?color=ff5fb8&labelColor=0a0510)](https://github.com/rKzenta/NeoDock/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/rKzenta/NeoDock/total?color=c084fc&labelColor=0a0510)](https://github.com/rKzenta/NeoDock/releases)
+[![License: MIT](https://img.shields.io/github/license/rKzenta/NeoDock?color=9d4edd&labelColor=0a0510)](LICENSE)
+![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-ff5fb8?labelColor=0a0510)
 
 <img src="docs/images/dock.png" alt="A NeoDock dock at the bottom of the screen with one icon magnified under the pointer">
 
@@ -29,7 +31,7 @@ It is a single native executable (no .NET runtime to install), starts instantly 
 - **Stay below windows**: a dock can sit beneath other windows and come up when the pointer rests on the screen edge;
   fullscreen games and videos do not trigger it.
 - **Launch feedback**: icons bounce or blink when you start them.
-- **Windows 11 style settings**, English and Russian UI (follows the Windows language).
+- **Windows 11 style settings** with light, dark and Neon themes, English and Russian UI (follows the Windows language).
 - **Built-in updates** from GitHub Releases, installed only after you confirm.
 
 ## Screenshots
