@@ -8,12 +8,14 @@
 
 **A fast, lightweight dock launcher for Windows.**
 
+**[Website](https://rkzenta.github.io/NeoDock/)** · **[Download](https://github.com/rKzenta/NeoDock/releases/latest)**
+
 [![Latest release](https://img.shields.io/github/v/release/rKzenta/NeoDock?color=ff5fb8&labelColor=0a0510)](https://github.com/rKzenta/NeoDock/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/rKzenta/NeoDock/total?color=c084fc&labelColor=0a0510)](https://github.com/rKzenta/NeoDock/releases)
 [![License: MIT](https://img.shields.io/github/license/rKzenta/NeoDock?color=9d4edd&labelColor=0a0510)](LICENSE)
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-ff5fb8?labelColor=0a0510)
 
-<img src="docs/images/dock.png" alt="A NeoDock dock at the bottom of the screen with one icon magnified under the pointer">
+<img src="docs/images/neon/dock.png" alt="A NeoDock dock at the bottom of the screen with one icon magnified under the pointer">
 
 </div>
 
@@ -38,9 +40,9 @@ It is a single native executable (no .NET runtime to install), starts instantly 
 
 | Dock settings | Items |
 | --- | --- |
-| ![Dock settings with placement preview](docs/images/settings-dock.png) | ![List of the dock's items](docs/images/settings-items.png) |
+| ![Dock settings with placement preview](docs/images/neon/settings-dock.png) | ![List of the dock's items](docs/images/neon/settings-items.png) |
 | **Item editor** | **About and updates** |
-| ![Editing a dock item](docs/images/settings-item.png) | ![About page with the update check](docs/images/settings-about.png) |
+| ![Editing a dock item](docs/images/neon/settings-item.png) | ![About page with the update check](docs/images/neon/settings-about.png) |
 
 ## Installation
 

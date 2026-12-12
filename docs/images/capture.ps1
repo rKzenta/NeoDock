@@ -3,16 +3,26 @@
     Regenerates the README screenshots in docs/images.
 
 .DESCRIPTION
-    Sets a solid neutral desktop background (the previous wallpaper is not restored), starts the published NeoDock.exe
-    on a demo config with standard Windows programs (English UI, no update check) and captures:
+    For each theme, sets a desktop background that suits it, starts the published NeoDock.exe on a demo config with
+    standard Windows programs (English UI, no update check, that theme) and captures into docs/images/<theme>/:
       dock.png            the bottom dock with one magnified icon
       settings-*.png      the settings window on the dock, items, item and about pages
-    Only the NeoDock processes started here are stopped. Run on the primary monitor at 100 % scaling for crisp images.
+    The previous wallpaper and desktop color are restored at the end. Only the NeoDock processes started here are
+    stopped. Run on the primary monitor at 100 % scaling for crisp images.
+.PARAMETER Theme
+    light, dark, neon or all (default). Neon uses wallpaper-neon.png (pixel art from the rkzenta.github.io street scene).
 #>
 param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\..\src\NeoDock.App\bin\x64\Release\net10.0-windows\win-x64\publish\NeoDock.exe'),
-    [int[]]$Background = @(52, 66, 84)
+    [ValidateSet('light', 'dark', 'neon', 'all')][string]$Theme = 'all'
 )
+
+# Desktop behind each theme: a solid color, or a wallpaper image (stretched to fill).
+$Backgrounds = @{
+    light = @{ Color = @(206, 200, 222) }
+    dark  = @{ Color = @(24, 22, 30) }
+    neon  = @{ Color = @(26, 13, 36); Image = (Join-Path $PSScriptRoot 'wallpaper-neon.png') }
+}
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -76,14 +86,31 @@ public static class Capture
 $Exe = (Resolve-Path $Exe).Path
 $out = $PSScriptRoot
 
-function Set-NeutralBackground {
-    $rgb = $Background[0] -bor ($Background[1] -shl 8) -bor ($Background[2] -shl 16)
-    Set-ItemProperty 'HKCU:\Control Panel\Colors' -Name Background -Value ($Background -join ' ')
+function Set-DesktopColor([int[]]$c) {
+    $rgb = $c[0] -bor ($c[1] -shl 8) -bor ($c[2] -shl 16)
+    Set-ItemProperty 'HKCU:\Control Panel\Colors' -Name Background -Value ($c -join ' ')
     [Capture]::SetSysColors(1, @(1), @($rgb)) | Out-Null           # COLOR_DESKTOP
-    [Capture]::SystemParametersInfo(0x14, 0, '', 3) | Out-Null      # SPI_SETDESKWALLPAPER: none, persist and broadcast
+}
+
+function Set-Desktop($bg) {
+    Set-DesktopColor $bg.Color
+    $image = if ($bg.Image -and (Test-Path $bg.Image)) { (Resolve-Path $bg.Image).Path } else { '' }
+    Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value '10'   # fill
+    Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name TileWallpaper -Value '0'
+    [Capture]::SystemParametersInfo(0x14, 0, $image, 3) | Out-Null  # SPI_SETDESKWALLPAPER, persist and broadcast
+}
+
+# What to put back afterwards.
+$saved = @{
+    Wallpaper = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallPaper
+    Style     = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallpaperStyle
+    Tile      = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').TileWallpaper
+    Color     = [int[]]((Get-ItemProperty 'HKCU:\Control Panel\Colors').Background -split ' ')
 }
 
 function Save-Region([int]$x, [int]$y, [int]$w, [int]$h, [string]$name) {
+    $dir = Split-Path (Join-Path $out $name)
+    New-Item -ItemType Directory -Force $dir | Out-Null
     $bmp = [System.Drawing.Bitmap]::new($w, $h)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen($x, $y, 0, 0, [System.Drawing.Size]::new($w, $h))
@@ -93,7 +120,7 @@ function Save-Region([int]$x, [int]$y, [int]$w, [int]$h, [string]$name) {
     Write-Host "saved $name ($w x $h)"
 }
 
-function Write-DemoConfig([string]$path) {
+function Write-DemoConfig([string]$path, [string]$theme) {
     $items = @(
         @{ Kind = 0; Label = 'File Explorer'; Path = 'C:\Windows\explorer.exe' }
         @{ Kind = 0; Label = 'Microsoft Edge'; Path = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' }
@@ -110,6 +137,7 @@ function Write-DemoConfig([string]$path) {
     )
     $config = @{
         Language = 'en'
+        Theme = $theme
         CheckForUpdates = $false
         Docks = @(@{
             Name = 'Bottom dock'; MonitorIndex = 0; MonitorDevice = '\\.\DISPLAY1'; Edge = 3; AlignmentPercent = 50
@@ -147,43 +175,57 @@ $park = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $parkX = $park.Right - 5; $parkY = $park.Top + 5
 $config = Join-Path $env:TEMP 'NeoDock-demo\config.json'
 
-Set-NeutralBackground
-Write-DemoConfig $config
-Start-Sleep -Seconds 1
-
-# Dock with the pointer on the third icon so it is magnified and shows its name.
-[Capture]::SetCursorPos($parkX, $parkY) | Out-Null
-$p = Start-NeoDock $config @()
+$themes = if ($Theme -eq 'all') { @('neon', 'dark', 'light') } else { @($Theme) }
 try {
-    $r = Find-Dock $p
-    $w = $r.Right - $r.Left
-    $slots = 11; $slot = $w / ($slots + 1)    # the window has half a slot of padding at both ends
-    $x = [int]($r.Left + $slot * 3)
-    $y = $r.Bottom - 40
-    for ($i = 0; $i -le 10; $i++) {             # glide in so the app sees pointer moves, not a jump
-        [Capture]::SetCursorPos($x, $y - 120 + $i * 12) | Out-Null
-        Start-Sleep -Milliseconds 40
+    foreach ($name in $themes) {
+        Write-Host "== $name"
+        Set-Desktop $Backgrounds[$name]
+        Write-DemoConfig $config $name
+        Start-Sleep -Seconds 4     # let the shell repaint the desktop behind the transparent dock
+
+
+        # Dock with the pointer on the third icon so it is magnified and shows its name.
+        [Capture]::SetCursorPos($parkX, $parkY) | Out-Null
+        $p = Start-NeoDock $config @()
+        try {
+            $r = Find-Dock $p
+            $w = $r.Right - $r.Left
+            $slots = 11; $slot = $w / ($slots + 1)    # the window has half a slot of padding at both ends
+            $x = [int]($r.Left + $slot * 3)
+            $y = $r.Bottom - 40
+            for ($i = 0; $i -le 10; $i++) {             # glide in so the app sees pointer moves, not a jump
+                [Capture]::SetCursorPos($x, $y - 120 + $i * 12) | Out-Null
+                Start-Sleep -Milliseconds 40
+            }
+            Start-Sleep -Milliseconds 1500
+            $pad = 60
+            Save-Region ($r.Left - $pad) ($r.Top - $pad) ($w + 2 * $pad) ($r.Bottom - $r.Top + $pad) "$name/dock.png"
+        }
+        finally {
+            [Capture]::SetCursorPos($parkX, $parkY) | Out-Null
+            Stop-Process -Id $p.Id -Force
+        }
+
+        foreach ($page in 'dock', 'items', 'item', 'about') {
+            $p = Start-NeoDock $config @('--settings', $page)
+            try {
+                $window = [Capture]::Windows([uint32]$p.Id) | Where-Object { [Capture]::Title($_) -eq 'NeoDock settings' } | Select-Object -First 1
+                if (-not $window) { throw "Settings window not found for $page" }
+                [Capture]::SetForegroundWindow($window) | Out-Null
+                Start-Sleep -Milliseconds 1200
+                $f = [Capture]::Frame($window)
+                Save-Region $f.Left $f.Top ($f.Right - $f.Left) ($f.Bottom - $f.Top) "$name/settings-$page.png"
+            }
+            finally {
+                Stop-Process -Id $p.Id -Force
+            }
+        }
     }
-    Start-Sleep -Milliseconds 1500
-    $pad = 60
-    Save-Region ($r.Left - $pad) ($r.Top - $pad) ($w + 2 * $pad) ($r.Bottom - $r.Top + $pad) 'dock.png'
 }
 finally {
-    [Capture]::SetCursorPos($parkX, $parkY) | Out-Null
-    Stop-Process -Id $p.Id -Force
-}
-
-foreach ($page in 'dock', 'items', 'item', 'about') {
-    $p = Start-NeoDock $config @('--settings', $page)
-    try {
-        $window = [Capture]::Windows([uint32]$p.Id) | Where-Object { [Capture]::Title($_) -eq 'NeoDock settings' } | Select-Object -First 1
-        if (-not $window) { throw "Settings window not found for $page" }
-        [Capture]::SetForegroundWindow($window) | Out-Null
-        Start-Sleep -Milliseconds 1200
-        $f = [Capture]::Frame($window)
-        Save-Region $f.Left $f.Top ($f.Right - $f.Left) ($f.Bottom - $f.Top) "settings-$page.png"
-    }
-    finally {
-        Stop-Process -Id $p.Id -Force
-    }
+    if ($null -ne $saved.Style) { Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value $saved.Style }
+    if ($null -ne $saved.Tile) { Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name TileWallpaper -Value $saved.Tile }
+    Set-DesktopColor $saved.Color
+    [Capture]::SystemParametersInfo(0x14, 0, [string]$saved.Wallpaper, 3) | Out-Null
+    Write-Host 'desktop restored'
 }
