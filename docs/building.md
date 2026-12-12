@@ -75,11 +75,15 @@ The in-app updater looks for an asset named `NeoDock-*.msi` in the latest non-dr
 
 ## Screenshots
 
-The README images in `docs/images/` are made by `docs/images/capture.ps1`. It runs the published exe on a demo config with
-standard Windows programs, so no personal items end up in the pictures. Run it again after visible UI changes:
+The screenshots in `docs/images/<theme>/` (`neon`, `dark`, `light`) are made by `docs/images/capture.ps1`. It runs the
+published exe on a demo config with standard Windows programs, so no personal items end up in the pictures, once per app
+theme, each on a desktop background that suits it (the neon one uses `docs/images/wallpaper-neon.png`). Your wallpaper and
+desktop color are restored at the end. The README shows the neon set; the website has a switcher for all three. Run it again
+after visible UI changes:
 
 ```powershell
-pwsh docs/images/capture.ps1
+pwsh docs/images/capture.ps1              # all themes
+pwsh docs/images/capture.ps1 -Theme neon  # one theme
 ```
 
 ## Icon and README banner
@@ -95,3 +99,22 @@ Copy-Item tools/icon/out/NeoDock.ico src/NeoDock.App/Assets/NeoDock.ico
 Copy-Item tools/icon/out/icon.png docs/images/icon.png
 python tools/readme/neodock_banner.py
 ```
+
+## Website
+
+The project page at <https://rkzenta.github.io/NeoDock/> lives in `site/` (Vite, React, TypeScript, Tailwind CSS). It reuses the
+README screenshots from `docs/images/` and reads the latest release (version, MSI link and size) from the GitHub API in the
+browser, so a new release does not need a site rebuild.
+
+```powershell
+cd site
+npm install
+npm run dev       # http://localhost:5173/NeoDock/
+npm run build     # type check + production build into site/dist
+```
+
+`.github/workflows/pages.yml` builds and deploys it on every push to `master` that touches `site/` or `docs/images/`, or by
+hand (Actions → Website → Run workflow). Settings → Pages → Source must be **GitHub Actions**.
+
+`site/src/bar/` is a copy of the shared neon bar kit from the `rKzenta.github.io` repository; change it there first and copy
+it over.

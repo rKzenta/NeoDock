@@ -1,0 +1,210 @@
+/* Neon bar theme shared by rkzenta.github.io and the NeoDock page.
+   Source of truth: rKzenta.github.io/src/bar/. NeoDock/site/src/bar/ is a copy. */
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0a0510;
+  --color-wall: #0d0716;
+  --color-panel: #120a1b;
+  --color-cell: #1c1028;
+  --color-edge: #2c1a40;
+  --color-edge-2: #3a2352;
+  --color-pink: #ff5fb8;
+  --color-lilac: #c084fc;
+  --color-lilac-2: #d8b4fe;
+  --color-violet: #9d4edd;
+  --color-crimson: #c2185b;
+  --color-text: #f4dcea;
+  --color-dim: #8f6f88;
+  --color-hot: #ffd6ec;
+  --color-glass: #e9dcff;
+  --color-amber: #fde68a;
+
+  --font-pixel: "Silkscreen", "Pixelify Sans", monospace;
+  --font-pixel-soft: "Pixelify Sans", "Silkscreen", monospace;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --font-jp: "DotGothic16", "Yu Gothic UI", "Meiryo", sans-serif;
+
+  --animate-flicker: flicker 6s infinite;
+  --animate-blink: blink 1s steps(1) infinite;
+  --animate-bob: bob 2.4s ease-in-out infinite;
+
+  @keyframes flicker {
+    0%, 84%, 93%, 100% { opacity: 1; }
+    86% { opacity: 0.45; }
+    88% { opacity: 1; }
+    91% { opacity: 0.7; }
+  }
+  @keyframes blink {
+    0% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+  ::selection {
+    background: var(--color-pink);
+    color: var(--color-bg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-pink);
+    outline-offset: 3px;
+  }
+}
+
+@utility pixelated {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+@utility neon-text {
+  color: var(--color-hot);
+  text-shadow: 0 0 2px var(--color-pink), 0 0 8px var(--color-pink), 0 0 22px color-mix(in srgb, var(--color-pink) 60%, transparent);
+}
+
+@utility neon-text-lilac {
+  color: var(--color-lilac-2);
+  text-shadow: 0 0 2px var(--color-lilac), 0 0 10px color-mix(in srgb, var(--color-lilac) 70%, transparent);
+}
+
+@utility neon-glow {
+  filter: drop-shadow(0 0 2px var(--color-pink)) drop-shadow(0 0 8px color-mix(in srgb, var(--color-pink) 70%, transparent));
+}
+
+@utility neon-box {
+  border: 3px solid var(--color-pink);
+  box-shadow: 0 0 6px var(--color-pink), 0 0 18px color-mix(in srgb, var(--color-pink) 45%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--color-pink) 25%, transparent);
+}
+
+/* CRT scanlines over a positioned parent */
+@utility scanlines {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Tipsy page sway, driven by data-tipsy on <html> (see tipsy.tsx). */
+[data-tipsy="1"] .tipsy-target { --sway: 0.25deg; --blur: 0px; }
+[data-tipsy="2"] .tipsy-target { --sway: 0.5deg; --blur: 0px; }
+[data-tipsy="3"] .tipsy-target { --sway: 0.9deg; --blur: 0.3px; }
+[data-tipsy="4"] .tipsy-target { --sway: 1.4deg; --blur: 0.5px; }
+[data-tipsy="5"] .tipsy-target { --sway: 2deg; --blur: 0.7px; }
+html[data-tipsy]:not([data-tipsy="0"]) .tipsy-target {
+  animation: sway 5s ease-in-out infinite;
+  filter: blur(var(--blur));
+  transform-origin: 50% 40vh;
+}
+@keyframes sway {
+  0%, 100% { transform: rotate(calc(var(--sway) * -1)) translateX(calc(var(--sway) * -6)); }
+  50% { transform: rotate(var(--sway)) translateX(calc(var(--sway) * 6)); }
+}
+
+/* Crash overlay for the spiked shot. */
+.glitch {
+  animation: glitch 0.35s steps(2) infinite;
+}
+@keyframes glitch {
+  0% { clip-path: inset(10% 0 60% 0); translate: -6px 0; }
+  25% { clip-path: inset(50% 0 20% 0); translate: 6px 0; }
+  50% { clip-path: inset(30% 0 40% 0); translate: -3px 0; }
+  75% { clip-path: inset(70% 0 5% 0); translate: 4px 0; }
+  100% { clip-path: inset(0 0 0 0); translate: 0 0; }
+}
+
+/* Glow spot animations (Glow.tsx). */
+.glow-flicker { animation: glow-flicker 5.3s infinite; }
+.glow-pulse { animation: glow-pulse 4.2s ease-in-out infinite; }
+.glow-blink { animation: glow-blink 2.4s steps(1) infinite; }
+@keyframes glow-flicker {
+  0%, 80%, 86%, 100% { opacity: var(--glow-on, 0.6); }
+  82% { opacity: 0.1; }
+  84% { opacity: 0.45; }
+  85% { opacity: 0.05; }
+}
+@keyframes glow-pulse {
+  50% { opacity: 0.25; }
+}
+@keyframes glow-blink {
+  50% { opacity: 0.08; }
+}
+
+/* Chunky pixel bevel for the game frame (GameFrame.tsx). */
+@utility pixel-bevel {
+  border: 4px solid #2c1a40;
+  box-shadow: inset 3px 3px 0 #4a2d66, inset -3px -3px 0 #120818, 0 0 0 2px #0a0510, 0 0 0 5px #3a2352;
+}
+
+/* Jukebox faders (Jukebox.tsx): a bevelled slot that fills pink up to the knob, a square pixel knob.
+   Set --fill to the value in % on the element. */
+.pixel-range {
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.pixel-range::-webkit-slider-runnable-track {
+  height: 8px;
+  background: linear-gradient(to right, var(--color-pink) 0 var(--fill, 0%), var(--color-cell) var(--fill, 0%));
+  box-shadow: inset 2px 2px 0 #120818, inset -2px -2px 0 #4a2d66, 0 0 0 2px #2c1a40;
+}
+.pixel-range::-moz-range-track {
+  height: 8px;
+  background: var(--color-cell);
+  box-shadow: inset 2px 2px 0 #120818, inset -2px -2px 0 #4a2d66, 0 0 0 2px #2c1a40;
+}
+.pixel-range::-moz-range-progress {
+  height: 8px;
+  background: var(--color-pink);
+}
+.pixel-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 16px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-hot);
+  box-shadow: inset -2px -2px 0 var(--color-lilac), 0 0 0 2px #0a0510;
+}
+.pixel-range::-moz-range-thumb {
+  width: 10px;
+  height: 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-hot);
+  box-shadow: inset -2px -2px 0 var(--color-lilac), 0 0 0 2px #0a0510;
+}
+.pixel-range:hover::-webkit-slider-thumb { background: #fff; }
+.pixel-range:hover::-moz-range-thumb { background: #fff; }
+.pixel-range:focus-visible {
+  outline: 2px solid var(--color-pink);
+  outline-offset: 4px;
+}

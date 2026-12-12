@@ -11,14 +11,16 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
 - All code comments, documentation, commit messages and these files are written in **English**.
 - Match the surrounding code style; keep comments sparse and explain *why*, not *what*.
 - After each completed change keep this file, the *Unreleased* section of `CHANGELOG.md` and `docs/` current.
-- After a visible UI change, regenerate the README images with `pwsh docs/images/capture.ps1` (publish the AOT exe first; it
-  sets a neutral desktop background and runs a demo config) and look at every image before committing.
+- After a visible UI change, regenerate the screenshots with `pwsh docs/images/capture.ps1` (publish the AOT exe first). It captures
+  every theme into `docs/images/<theme>/` on a matching desktop background (neon: `wallpaper-neon.png`), runs a demo config and
+  restores the wallpaper afterwards. The README uses `docs/images/neon/`. Look at every image before committing.
 
 ## Layout
 
 - `src/NeoDock.Core` — platform-agnostic models, JSON config, interfaces.
 - `src/NeoDock.Platform.Windows` — Win32 implementations of the Core interfaces.
 - `src/NeoDock.App` — Avalonia UI (WinExe, NativeAOT): `DockManager` (docks, config, settings window), `DockWindow` (one per dock), `SettingsWindow` (sidebar + breadcrumb page stack) + `Settings/` pages with the `SettingsControls` / `SettingsCard` building blocks, `Localization/` (`Strings`, `Loc`), `IconImages`, `AppIcon`.
+- `site/` — the project website (Vite + React + TS + Tailwind), served at https://rkzenta.github.io/NeoDock/; see "Website" below.
 - `tools/icon/neodock_icon.py` generates `Assets/NeoDock.ico` and `docs/images/icon.png`; `tools/readme/neodock_banner.py` generates `docs/images/banner.svg` (see `docs/building.md`).
 
 ## Build and publish
@@ -120,3 +122,16 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
   `msiexec /i <msi> /passive /norestart` and exits (the MSI's `CloseApplication` + `LaunchNeoDock` restart the new version). No pop-ups: the tray gets an
   "Update to X" item and the About page a card. `--pretend-version x.y.z` fakes the running version for testing.
 - Single instance: named mutex `Local\NeoDock.Instance`; a second launch signals `Local\NeoDock.ShowSettings`, which opens the settings window of the running one.
+
+## Website
+
+- `site/` is built with `npm run build` (needs Node 24) and deployed by `.github/workflows/pages.yml` on pushes to `master`
+  touching `site/**` or `docs/images/**`. `base` is `/NeoDock/`; public files are referenced through `import.meta.env.BASE_URL`.
+- Screenshots are globbed from `../docs/images/<theme>/` via the `@docs` Vite alias (`Screenshots.tsx`, theme switcher, Neon by
+  default), so regenerating them updates the site.
+- The download button and version come from `api.github.com/repos/rKzenta/NeoDock/releases/latest` at runtime (`site/src/release.ts`),
+  picking the `NeoDock-*.msi` asset; it falls back to `/releases/latest`.
+- `site/src/bar/` is a copy of `rKzenta.github.io/src/bar/` (the shared neon bar kit, the source of truth). Copy it over whole after
+  changing it there. `site/public/art/` (`bartender-portrait.png`, `street-far.png`) comes from `rKzenta.github.io/public/art/`.
+- The demo dock (`site/src/sections/Dock.tsx`) mirrors `DockWindow.StepMagnification`: only the glass under the pointer grows,
+  fixed slots, `k = 1 - exp(-dt / 0.06)` per rAF frame, styles written to refs; the bounce is a separate offset channel.

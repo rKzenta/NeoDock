@@ -5,6 +5,12 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Project website at https://rkzenta.github.io/NeoDock/ with a live demo dock, features, screenshots and the
+  install steps, deployed from `site/` by GitHub Actions.
+- Screenshots of all three themes (Neon, Dark, Light); the README now shows the Neon ones. `capture.ps1` takes a
+  `-Theme` switch, uses a matching desktop background per theme and restores your wallpaper afterwards.
+
 ## [1.1.4] - 2026-12-12
 
 ### Added

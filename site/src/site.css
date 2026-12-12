@@ -1,0 +1,13 @@
+@import "./bar/bar.css";
+
+/* Launch feedback, like the dock's own bounce. */
+.dock-bounce {
+  animation: dock-bounce 0.9s ease-out;
+}
+@keyframes dock-bounce {
+  0%, 100% { translate: 0 0; }
+  20% { translate: 0 -22px; }
+  40% { translate: 0 0; }
+  55% { translate: 0 -10px; }
+  70% { translate: 0 0; }
+}
