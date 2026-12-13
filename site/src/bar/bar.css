@@ -110,15 +110,18 @@
 }
 
 /* Tipsy page sway, driven by data-tipsy on <html> (see tipsy.tsx). */
-[data-tipsy="1"] .tipsy-target { --sway: 0.25deg; --blur: 0px; }
-[data-tipsy="2"] .tipsy-target { --sway: 0.5deg; --blur: 0px; }
-[data-tipsy="3"] .tipsy-target { --sway: 0.9deg; --blur: 0.3px; }
-[data-tipsy="4"] .tipsy-target { --sway: 1.4deg; --blur: 0.5px; }
-[data-tipsy="5"] .tipsy-target { --sway: 2deg; --blur: 0.7px; }
+[data-tipsy="1"] .tipsy-target { --sway: 0.25deg; }
+[data-tipsy="2"] .tipsy-target { --sway: 0.5deg; }
+[data-tipsy="3"] .tipsy-target { --sway: 0.9deg; }
+[data-tipsy="4"] .tipsy-target { --sway: 1.4deg; }
+[data-tipsy="5"] .tipsy-target { --sway: 2deg; }
 html[data-tipsy]:not([data-tipsy="0"]) .tipsy-target {
   animation: sway 5s ease-in-out infinite;
-  filter: blur(var(--blur));
   transform-origin: 50% 40vh;
+}
+/* a blur over the whole page is expensive, so only the last drink gets it */
+html[data-tipsy="5"] .tipsy-target {
+  filter: blur(0.7px);
 }
 @keyframes sway {
   0%, 100% { transform: rotate(calc(var(--sway) * -1)) translateX(calc(var(--sway) * -6)); }

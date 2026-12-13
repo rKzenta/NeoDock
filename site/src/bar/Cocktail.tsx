@@ -1,4 +1,4 @@
-import type { ReactElement, SVGProps } from "react";
+import type { ImgHTMLAttributes } from "react";
 
 /*
  * Procedural pixel cocktails, v2: a glass template (20x24 char grid) filled with the drink's liquid as a
@@ -139,7 +139,7 @@ type Props = {
   level?: number;
   glow?: boolean;
   title?: string;
-} & Omit<SVGProps<SVGSVGElement>, "viewBox">;
+} & Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "title">;
 
 /** The liquid's three gradient stops, top to bottom; a two-color drink gets its midpoint in between. */
 const liquidStops = (spec: CocktailSpec) =>
@@ -147,9 +147,16 @@ const liquidStops = (spec: CocktailSpec) =>
 
 /**
  * The cocktail as a SPRITE_H x SPRITE_W grid of colors (null = transparent), outline included, at fill `level` 0..1.
- * `Cocktail` renders it as SVG; the bar TV draws it into a canvas.
+ * `Cocktail` shows it as an image; the bar TV draws it into a canvas. Grids are cached: don't write into them.
  */
 export function cocktailGrid(spec: CocktailSpec, level = 1): (string | null)[][] {
+  const key = cacheKey(spec, level);
+  let grid = grids.get(key);
+  if (!grid) grids.set(key, (grid = buildGrid(spec, level)));
+  return grid;
+}
+
+function buildGrid(spec: CocktailSpec, level: number): (string | null)[][] {
   const { rows, rim } = GLASSES[spec.glass];
   const stops = liquidStops(spec);
 
@@ -204,26 +211,47 @@ export function cocktailGrid(spec: CocktailSpec, level = 1): (string | null)[][]
   return out;
 }
 
-export function Cocktail({ spec, px = 4, level = 1, glow = true, title, style, ...svg }: Props) {
-  const stops = liquidStops(spec);
-  const rects: ReactElement[] = [];
-  cocktailGrid(spec, level).forEach((row, y) =>
-    row.forEach((c, x) => c && rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill={c} />)),
-  );
+const grids = new Map<string, (string | null)[][]>();
+const urls = new Map<string, string>();
+const cacheKey = (spec: CocktailSpec, level: number) => `${spec.glass} ${spec.liquid.join()} ${spec.garnish ?? ""} ${level}`;
 
+/** The sprite as a SPRITE_W x SPRITE_H PNG data URL, drawn once per drink and fill level. */
+function cocktailUrl(spec: CocktailSpec, level: number) {
+  // a draining glass asks for a new level every frame; the sprite only has so many rows to lose
+  const step = Math.round(level * 32) / 32;
+  const key = cacheKey(spec, step);
+  let url = urls.get(key);
+  if (!url) {
+    const canvas = document.createElement("canvas");
+    canvas.width = SPRITE_W;
+    canvas.height = SPRITE_H;
+    const ctx = canvas.getContext("2d")!;
+    cocktailGrid(spec, step).forEach((row, y) =>
+      row.forEach((c, x) => {
+        if (!c) return;
+        ctx.fillStyle = c;
+        ctx.fillRect(x, y, 1, 1);
+      }),
+    );
+    urls.set(key, (url = canvas.toDataURL()));
+  }
+  return url;
+}
+
+export function Cocktail({ spec, px = 4, level = 1, glow = true, title, style, className = "", ...img }: Props) {
+  const stops = liquidStops(spec);
   return (
-    <svg
-      viewBox={`0 0 ${SPRITE_W} ${SPRITE_H}`}
+    <img
+      src={cocktailUrl(spec, level)}
       width={SPRITE_W * px}
       height={SPRITE_H * px}
-      shapeRendering="crispEdges"
-      role={title ? "img" : undefined}
-      aria-label={title}
+      alt={title ?? ""}
       aria-hidden={title ? undefined : true}
+      decoding="sync"
+      draggable={false}
+      className={`pixelated ${className}`}
       style={{ filter: glow ? `drop-shadow(0 0 ${px * 1.2}px ${stops[1]}88)` : undefined, ...style }}
-      {...svg}
-    >
-      {rects}
-    </svg>
+      {...img}
+    />
   );
 }

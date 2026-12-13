@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { cocktailGrid } from "./Cocktail";
 import { quadMatrix, type Pt } from "./perspective";
 import { drawText, textWidth } from "./pixelFont";
@@ -245,7 +245,7 @@ function unitToQuad([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]: readonly [Pt, Pt, 
  * Fills its positioned parent; `quad` is the screen's four corners (clockwise from top-left) in percent of that
  * parent, and the picture is warped onto them in perspective.
  */
-export function Tv({ quad }: { quad: readonly [Pt, Pt, Pt, Pt] }) {
+export const Tv = memo(function Tv({ quad }: { quad: readonly [Pt, Pt, Pt, Pt] }) {
   const reduced = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -257,7 +257,8 @@ export function Tv({ quad }: { quad: readonly [Pt, Pt, Pt, Pt] }) {
 
   useEffect(() => {
     const el = box.current!;
-    const ro = new ResizeObserver(() => setSize([el.clientWidth, el.clientHeight]));
+    // a hidden wall measures 0x0; keep the last size for when it comes back
+    const ro = new ResizeObserver(() => el.clientWidth && setSize([el.clientWidth, el.clientHeight]));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -362,4 +363,4 @@ export function Tv({ quad }: { quad: readonly [Pt, Pt, Pt, Pt] }) {
       </button>
     </div>
   );
-}
+});

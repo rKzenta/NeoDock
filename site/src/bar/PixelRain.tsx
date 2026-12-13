@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { useReducedMotion } from "./useScrollProgress";
 
 type Props = {
@@ -14,6 +14,8 @@ type Props = {
   className?: string;
 };
 
+const STEP_MS = 1000 / 30;
+
 type Drop = { x: number; y: number; len: number; speed: number; a: number };
 type Splash = { x: number; y: number; life: number };
 
@@ -22,7 +24,7 @@ type Splash = { x: number; y: number; life: number };
  * upscaled with image-rendering: pixelated. Pauses off screen and when the tab is hidden; one still frame
  * under reduced motion.
  */
-export function PixelRain({ pixel = 3, density = 2.2, floor, color = "#d9c7ff", wind = 0.35, className = "" }: Props) {
+export const PixelRain = memo(function PixelRain({ pixel = 3, density = 2.2, floor, color = "#d9c7ff", wind = 0.35, className = "" }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
 
@@ -36,6 +38,7 @@ export function PixelRain({ pixel = 3, density = 2.2, floor, color = "#d9c7ff", 
     const splashes: Splash[] = [];
     let frame = 0;
     let visible = true;
+    let last = 0;
 
     const spawn = (anywhere: boolean): Drop => ({
       x: Math.random() * (w + 20) - 10,
@@ -70,20 +73,23 @@ export function PixelRain({ pixel = 3, density = 2.2, floor, color = "#d9c7ff", 
       ctx.globalAlpha = 1;
     };
 
-    const step = () => {
+    const step = (now: number) => {
+      frame = visible && !document.hidden ? requestAnimationFrame(step) : 0;
+      if (now - last < STEP_MS - 2) return;
+      last = now;
       const floorY = floor === undefined ? h + 10 : Math.round(h * floor);
       for (let i = 0; i < drops.length; i++) {
         const d = drops[i];
-        d.y += d.speed;
-        d.x += wind * d.speed * 0.3;
+        // speeds are per 1/60 s
+        d.y += d.speed * 2;
+        d.x += wind * d.speed * 0.6;
         if (d.y > floorY && floor !== undefined && Math.random() < 0.6) {
           splashes.push({ x: Math.round(d.x), y: floorY + Math.floor(Math.random() * Math.max(1, h - floorY)), life: 8 });
           drops[i] = spawn(false);
         } else if (d.y - d.len > h) drops[i] = spawn(false);
       }
-      for (let i = splashes.length - 1; i >= 0; i--) if (--splashes[i].life <= 0) splashes.splice(i, 1);
+      for (let i = splashes.length - 1; i >= 0; i--) if ((splashes[i].life -= 2) <= 0) splashes.splice(i, 1);
       draw();
-      frame = visible && !document.hidden ? requestAnimationFrame(step) : 0;
     };
 
     resize();
@@ -112,4 +118,4 @@ export function PixelRain({ pixel = 3, density = 2.2, floor, color = "#d9c7ff", 
   }, [pixel, density, floor, color, wind, reduced]);
 
   return <canvas ref={ref} aria-hidden className={`pixelated pointer-events-none absolute inset-0 h-full w-full ${className}`} />;
-}
+});
