@@ -83,6 +83,8 @@ public sealed partial class Strings
         WorkingDirDesc = "Where the program starts; empty means its own folder",
         RunAsAdmin = "Run as administrator",
         RunAsAdminDesc = "Asks for elevation every time the item is started",
+        RunAsDifferentUser = "Run as a different user",
+        RunAsDifferentUserDesc = "Windows asks for the account and password at every start; NeoDock does not store them",
         FileOrFolder = "File or folder",
         FileOrFolderDesc = "Opened with its default app",
         Url = "Address",

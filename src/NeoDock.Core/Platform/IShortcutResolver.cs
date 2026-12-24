@@ -24,4 +24,10 @@ public static class Shortcuts
 
     public static bool IsExecutable(string path) =>
         System.IO.Path.GetExtension(path).ToLowerInvariant() is ".exe" or ".com" or ".bat" or ".cmd" or ".msc" or ".ps1";
+
+    /// <summary>File types for which Windows registers the <c>runasuser</c> verb (not .com, .ps1 or shortcuts).</summary>
+    public static bool CanRunAsDifferentUser(string? path) =>
+        path != null
+        && System.IO.Path.GetExtension(Environment.ExpandEnvironmentVariables(path.Trim(' ', '"'))).ToLowerInvariant()
+            is ".exe" or ".bat" or ".cmd" or ".msc";
 }

@@ -83,6 +83,8 @@ public sealed partial class Strings
         WorkingDirDesc = "Откуда запускается программа; пусто — её собственная папка",
         RunAsAdmin = "Запускать от имени администратора",
         RunAsAdminDesc = "При каждом запуске запрашивает повышение прав",
+        RunAsDifferentUser = "Запускать от имени другого пользователя",
+        RunAsDifferentUserDesc = "При каждом запуске Windows запрашивает учётную запись и пароль; NeoDock их не сохраняет",
         FileOrFolder = "Файл или папка",
         FileOrFolderDesc = "Открывается программой по умолчанию",
         Url = "Адрес",

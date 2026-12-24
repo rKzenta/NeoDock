@@ -24,6 +24,8 @@ internal static class ItemPage
         var preview = new Image { Width = 56, Height = 56 };
         SettingsCard? locate = null;
         Button? locateButton = null;
+        ToggleSwitch? adminToggle = null, userToggle = null;
+        SettingsCard? userCard = null;
 
         void UpdatePreview() => preview.Source = manager.LoadIcon(item, 56);
 
@@ -74,6 +76,8 @@ internal static class ItemPage
             item.Path = v;
             UpdatePreview();
             UpdateLocate();
+            // Hidden only: the flag survives a path that is edited halfway.
+            if (userCard != null) userCard.IsVisible = Shortcuts.CanRunAsDifferentUser(v);
             Changed();
         }, item.Kind switch { DockItemKind.Link => 360, DockItemKind.File => 260, _ => 300 });
 
@@ -81,8 +85,24 @@ internal static class ItemPage
             new(Glyphs.Command, s.Arguments, description,
                 SettingsControls.Text(item.Arguments, v => { item.Arguments = Nullable(v); Changed(); }, 300));
 
+        // The two switches exclude each other. The model flag is cleared too, as the other card may be missing.
         SettingsCard AdminCard() =>
-            SettingsControls.ToggleCard(Glyphs.Lock, s.RunAsAdmin, s.RunAsAdminDesc, item.RunAsAdmin, v => item.RunAsAdmin = v, Changed);
+            SettingsControls.ToggleCard(Glyphs.Lock, s.RunAsAdmin, s.RunAsAdminDesc, item.RunAsAdmin, v =>
+            {
+                item.RunAsAdmin = v;
+                if (!v) return;
+                item.RunAsDifferentUser = false;
+                if (userToggle != null) userToggle.IsChecked = false;
+            }, Changed, out adminToggle);
+
+        SettingsCard UserCard() =>
+            SettingsControls.ToggleCard(Glyphs.Contact, s.RunAsDifferentUser, s.RunAsDifferentUserDesc, item.RunAsDifferentUser, v =>
+            {
+                item.RunAsDifferentUser = v;
+                if (!v) return;
+                item.RunAsAdmin = false;
+                if (adminToggle != null) adminToggle.IsChecked = false;
+            }, Changed, out userToggle);
 
         switch (item.Kind)
         {
@@ -94,6 +114,9 @@ internal static class ItemPage
                 cards.Add(new SettingsCard(Glyphs.Folder, s.WorkingDir, s.WorkingDirDesc,
                     SettingsControls.Row(workDir, FolderButton(w, workDir, s.ChooseFolder))));
                 cards.Add(AdminCard());
+                userCard = UserCard();
+                userCard.IsVisible = Shortcuts.CanRunAsDifferentUser(item.Path);
+                cards.Add(userCard);
                 break;
             case DockItemKind.App:
                 cards.Add(new SettingsCard(Glyphs.Apps, s.App, s.AppDesc,

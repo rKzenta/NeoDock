@@ -302,6 +302,7 @@ public sealed class DockManager
         item.Arguments = resolved.Arguments;
         item.WorkingDirectory = resolved.WorkingDirectory;
         item.RunAsAdmin = resolved.RunAsAdmin;
+        item.RunAsDifferentUser = false;
         if (string.IsNullOrWhiteSpace(item.Label)) item.Label = resolved.Label;
         if (string.IsNullOrWhiteSpace(item.IconPath)) item.IconPath = resolved.IconPath;
         return true;

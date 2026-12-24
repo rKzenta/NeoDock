@@ -8,8 +8,8 @@ namespace NeoDock.Platform.Windows;
 /// <summary>
 /// Launches a dock item through the shell. UseShellExecute defers resolution (file association,
 /// URL protocol handling, folders, <c>shell:</c> names) to the shell; only programs and apps get arguments
-/// and the elevation verb, and only programs a working directory. A packaged app started with arguments goes
-/// through the application activation manager, which can hand them over.
+/// and the elevation verb, and only programs a working directory and the <c>runasuser</c> verb. A packaged app
+/// started with arguments goes through the application activation manager, which can hand them over.
 /// </summary>
 public sealed unsafe partial class ShellLauncher(IAppCatalog apps) : ILauncher
 {
@@ -59,6 +59,20 @@ public sealed unsafe partial class ShellLauncher(IAppCatalog apps) : ILauncher
                 startInfo.WorkingDirectory = Environment.ExpandEnvironmentVariables(item.WorkingDirectory);
             }
 
+            if (item.RunAsDifferentUser && Shortcuts.CanRunAsDifferentUser(path))
+            {
+                startInfo.Verb = "runasuser";
+                // The other account may have no access to NeoDock's own folder, which would be inherited otherwise.
+                if (string.IsNullOrEmpty(startInfo.WorkingDirectory))
+                {
+                    startInfo.WorkingDirectory = (Path.IsPathFullyQualified(path) ? Path.GetDirectoryName(path) : null)
+                                                 ?? Environment.SystemDirectory;
+                }
+
+                StartInBackground(startInfo);
+                return;
+            }
+
             if (item.RunAsAdmin)
             {
                 startInfo.Verb = "runas";
@@ -66,6 +80,29 @@ public sealed unsafe partial class ShellLauncher(IAppCatalog apps) : ILauncher
         }
 
         Process.Start(startInfo);
+    }
+
+    /// <summary>
+    /// The credential prompt blocks the call until it is answered, so it gets its own STA thread instead of freezing the dock.
+    /// </summary>
+    private static void StartInBackground(ProcessStartInfo startInfo)
+    {
+        // Lets the shell show the prompt and explain failures such as a missing right or a disabled service.
+        startInfo.ErrorDialog = true;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var process = Process.Start(startInfo);
+            }
+            catch (Exception ex)
+            {
+                // Includes the user cancelling the prompt.
+                Trace.WriteLine($"Launch as a different user failed for '{startInfo.FileName}': {ex.Message}");
+            }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
     }
 
     private static void ActivateApp(string appId, string arguments)

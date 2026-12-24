@@ -45,6 +45,8 @@ public sealed class DockItem
     /// </summary>
     public string Path { get; set; } = string.Empty;
     public bool RunAsAdmin { get; set; }
+    /// <summary>Start under another account; Windows asks for it every time. Mutually exclusive with <see cref="RunAsAdmin"/>.</summary>
+    public bool RunAsDifferentUser { get; set; }
     public string? IconPath { get; set; }
     public string? WorkingDirectory { get; set; }
     public string? Arguments { get; set; }

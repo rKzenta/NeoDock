@@ -51,6 +51,7 @@ internal static class InstalledAppsPage
                     if (string.IsNullOrWhiteSpace(target.Label)) target.Label = app.Name;
                     target.Arguments = null;
                     target.RunAsAdmin = false;
+                    target.RunAsDifferentUser = false;
                     manager.DockChanged(dock);
                     w.Pop();
                 });

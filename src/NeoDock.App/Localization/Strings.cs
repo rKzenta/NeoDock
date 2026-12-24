@@ -90,6 +90,8 @@ public sealed partial class Strings
     public required string WorkingDirDesc { get; init; }
     public required string RunAsAdmin { get; init; }
     public required string RunAsAdminDesc { get; init; }
+    public required string RunAsDifferentUser { get; init; }
+    public required string RunAsDifferentUserDesc { get; init; }
     public required string FileOrFolder { get; init; }
     public required string FileOrFolderDesc { get; init; }
     public required string Url { get; init; }

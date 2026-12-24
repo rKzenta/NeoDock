@@ -22,6 +22,8 @@ internal static class Glyphs
 
     public const string Apps = "\uE71D"; // AllApps
 
+    public const string Contact = "\uE77B"; // Contact
+
     /// <summary>Arrow pointing at the screen edge the dock sits on.</summary>
     public static string ForEdge(Edge edge) => edge switch
     {
@@ -170,16 +172,22 @@ internal static class SettingsControls
         return new SettingsCard(glyph, title, description, Row(slider, text));
     }
 
-    public static SettingsCard ToggleCard(string glyph, string title, string? description, bool value, Action<bool> set, Action changed)
+    public static SettingsCard ToggleCard(string glyph, string title, string? description, bool value, Action<bool> set, Action changed) =>
+        ToggleCard(glyph, title, description, value, set, changed, out _);
+
+    /// <summary>Also hands out the switch, for pages whose switches depend on each other.</summary>
+    public static SettingsCard ToggleCard(string glyph, string title, string? description, bool value, Action<bool> set, Action changed,
+        out ToggleSwitch toggle)
     {
         // The switch is the whole control: no On/Off caption and no reserved width for one.
-        var toggle = new ToggleSwitch { IsChecked = value, OnContent = "", OffContent = "", MinWidth = 0 };
-        toggle.IsCheckedChanged += (_, _) =>
+        var box = new ToggleSwitch { IsChecked = value, OnContent = "", OffContent = "", MinWidth = 0 };
+        box.IsCheckedChanged += (_, _) =>
         {
-            set(toggle.IsChecked == true);
+            set(box.IsChecked == true);
             changed();
         };
-        return new SettingsCard(glyph, title, description, toggle);
+        toggle = box;
+        return new SettingsCard(glyph, title, description, box);
     }
 
     public static SettingsCard ComboCard(string glyph, string title, string? description, IReadOnlyList<string> names, int selected,
