@@ -157,7 +157,7 @@ function Start-NeoDock([string]$config, [string[]]$extra) {
 }
 
 function Find-Dock($p) {
-    $primary = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $primary = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea   # the dock sits above the taskbar
     # A freshly published exe can take several seconds to show its dock (first-run scan), so poll for a while.
     $deadline = (Get-Date).AddSeconds(15)
     do {
