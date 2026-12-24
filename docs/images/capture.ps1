@@ -126,7 +126,7 @@ function Write-DemoConfig([string]$path, [string]$theme) {
         @{ Kind = 0; Label = 'Microsoft Edge'; Path = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' }
         @{ Kind = 0; Label = 'PowerShell'; Path = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' }
         @{ Kind = 0; Label = 'Notepad'; Path = 'C:\Windows\System32\notepad.exe' }
-        @{ Kind = 0; Label = 'Calculator'; Path = 'C:\Windows\System32\calc.exe' }
+        @{ Kind = 3; Label = 'Calculator'; Path = 'shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App' }
         @{ Kind = 0; Label = 'Task Manager'; Path = 'C:\Windows\System32\Taskmgr.exe' }
         @{ Kind = 0; Label = 'Control Panel'; Path = 'C:\Windows\System32\control.exe' }
         @{ Kind = 0; Label = 'Remote Desktop'; Path = 'C:\Windows\System32\mstsc.exe' }
