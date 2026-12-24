@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
@@ -69,7 +68,7 @@ internal static class ItemsPage
             var subtitle = $"{s.KindNames[(int)item.Kind]} · {item.Path}";
             var card = new SettingsCard(null, string.IsNullOrWhiteSpace(item.Label) ? s.NewItem : item.Label, subtitle, buttons,
                 click: () => w.Push(ItemPage.Create(w, dock, item))).TrimDescription();
-            return WithIcon(card, image);
+            return SettingsControls.WithIcon(card, image);
         }
 
         var add = SettingsControls.AccentButton(s.AddItems, async () =>
@@ -85,7 +84,8 @@ internal static class ItemsPage
             manager.DockChanged(dock);
         }, Glyphs.Add);
 
-        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { add } };
+        var addApps = SettingsControls.TextButton(s.AddApps, () => w.Push(InstalledAppsPage.Create(w, dock)), Glyphs.Apps);
+        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { add, addApps } };
         var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
         status.Classes.Add("secondary");
         if (dock.Items.Any(i => Shortcuts.IsShortcut(i.Path)))
@@ -113,15 +113,5 @@ internal static class ItemsPage
 
         Reload();
         return p;
-    }
-
-    /// <summary>Puts the item's real icon in front of a card's text, in place of the glyph column.</summary>
-    private static Control WithIcon(SettingsCard card, Image icon)
-    {
-        var grid = (Grid)card.Child!;
-        icon.Margin = new Thickness(0, 0, 14, 0);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Insert(0, icon);
-        return card;
     }
 }

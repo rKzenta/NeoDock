@@ -18,7 +18,7 @@ public sealed class DockManager
     private readonly List<DockWindow> _windows = [];
     private SettingsWindow? _settings;
 
-    public DockManager(AppConfig config, ConfigStore store, IIconProvider icons, ILauncher launcher, IShortcutResolver shortcuts, IScreenReserver reserver, IAutoStart autoStart, Version currentVersion)
+    public DockManager(AppConfig config, ConfigStore store, IIconProvider icons, ILauncher launcher, IShortcutResolver shortcuts, IScreenReserver reserver, IAutoStart autoStart, IAppCatalog apps, Version currentVersion)
     {
         Config = config;
         Updates = new UpdateManager(this, currentVersion);
@@ -29,6 +29,7 @@ public sealed class DockManager
         _shortcuts = shortcuts;
         _reserver = reserver;
         AutoStart = autoStart;
+        Apps = apps;
         Loc.Changed += () =>
         {
             foreach (var w in _windows) w.RebuildMenus();
@@ -38,6 +39,7 @@ public sealed class DockManager
     public AppConfig Config { get; }
     public IIconProvider Icons { get; }
     public IAutoStart AutoStart { get; }
+    public IAppCatalog Apps { get; }
     public UpdateManager Updates { get; }
     public IReadOnlyList<DockWindow> Windows => _windows;
 
@@ -170,6 +172,10 @@ public sealed class DockManager
         {
             case "items": ShowSettings(dock, null, true); break;
             case "item": ShowSettings(dock, dock?.Items.FirstOrDefault()); break;
+            case "apps":
+                ShowSettings(dock, null, true);
+                if (dock != null) _settings?.Push(Settings.InstalledAppsPage.Create(_settings, dock));
+                break;
             case "general" or "about":
                 ShowSettings();
                 _settings?.ShowPage(page);
@@ -211,13 +217,13 @@ public sealed class DockManager
 
     /// <summary>
     /// The file or folder that "Open file location" selects for an item, or null when there is none
-    /// (links, <c>shell:</c> names, missing files). A shortcut item points at its target, not at the .lnk.
+    /// (links, packaged apps, <c>shell:</c> names, missing files). A shortcut item points at its target, not at the .lnk.
     /// </summary>
     public string? LocateTarget(DockItem item)
     {
-        if (item.Kind == DockItemKind.Link) return null;
+        if (item.Kind is DockItemKind.Link or DockItemKind.App) return null;
         var path = Environment.ExpandEnvironmentVariables(item.Path.Trim().Trim('"'));
-        if (string.IsNullOrWhiteSpace(path) || path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) return null;
+        if (string.IsNullOrWhiteSpace(path) || AppNames.IsShellName(path)) return null;
 
         if (Shortcuts.IsShortcut(path) && File.Exists(path))
         {
@@ -274,6 +280,14 @@ public sealed class DockManager
             WorkingDirectory = program ? System.IO.Path.GetDirectoryName(path) : null,
         };
     }
+
+    /// <summary>Items for dragged shell objects; the ones that turn out to be files are typed like any other file.</summary>
+    public List<DockItem> CreateItems(byte[] shellIdList) =>
+        _shortcuts.ResolveShellItems(shellIdList)
+            .Select(i => i.Kind == DockItemKind.File && System.IO.Path.IsPathFullyQualified(i.Path) ? CreateItem(i.Path) : i)
+            .ToList();
+
+    public DockItem CreateItem(InstalledApp app) => new() { Kind = DockItemKind.App, Label = app.Name, Path = app.Path };
 
     /// <summary>
     /// Replaces a shortcut item's target with the shortcut's contents, in place (settings pages hold the object).

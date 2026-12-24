@@ -5,6 +5,12 @@ public interface IShortcutResolver
 {
     /// <summary>Returns null when the path is not a readable .lnk/.url shortcut.</summary>
     DockItem? Resolve(string shortcutPath);
+
+    /// <summary>
+    /// Items for the shell objects in a dragged <c>Shell IDList Array</c>, which is how things without a file path
+    /// (packaged apps, Control Panel entries) arrive. Unreadable data gives an empty list.
+    /// </summary>
+    IReadOnlyList<DockItem> ResolveShellItems(byte[] idListArray);
 }
 
 public static class Shortcuts

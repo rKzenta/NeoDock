@@ -31,13 +31,18 @@ public enum DockItemKind
     File,
     /// <summary>A URL opened by the registered protocol handler.</summary>
     Link,
+    /// <summary>A packaged (MSIX/UWP/Store) app, identified by its AppUserModelID rather than a file path.</summary>
+    App,
 }
 
 public sealed class DockItem
 {
     public DockItemKind Kind { get; set; }
     public string Label { get; set; } = string.Empty;
-    /// <summary>Program path, file/folder path (or <c>shell:</c> name) or URL, depending on <see cref="Kind"/>.</summary>
+    /// <summary>
+    /// Program path, file/folder path (or <c>shell:</c> name), URL or <c>shell:AppsFolder\</c> name of a packaged app,
+    /// depending on <see cref="Kind"/>.
+    /// </summary>
     public string Path { get; set; } = string.Empty;
     public bool RunAsAdmin { get; set; }
     public string? IconPath { get; set; }

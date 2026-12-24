@@ -77,17 +77,29 @@ internal static class ItemPage
             Changed();
         }, item.Kind switch { DockItemKind.Link => 360, DockItemKind.File => 260, _ => 300 });
 
+        SettingsCard ArgumentsCard(string description) =>
+            new(Glyphs.Command, s.Arguments, description,
+                SettingsControls.Text(item.Arguments, v => { item.Arguments = Nullable(v); Changed(); }, 300));
+
+        SettingsCard AdminCard() =>
+            SettingsControls.ToggleCard(Glyphs.Lock, s.RunAsAdmin, s.RunAsAdminDesc, item.RunAsAdmin, v => item.RunAsAdmin = v, Changed);
+
         switch (item.Kind)
         {
             case DockItemKind.Program:
                 cards.Add(new SettingsCard(Glyphs.Play, s.Program, s.ProgramDesc,
                     SettingsControls.Row(path, BrowseButton(w, path, s.ChooseProgram, null))));
-                cards.Add(new SettingsCard(Glyphs.Command, s.Arguments, s.ArgumentsDesc,
-                    SettingsControls.Text(item.Arguments, v => { item.Arguments = Nullable(v); Changed(); }, 300)));
+                cards.Add(ArgumentsCard(s.ArgumentsDesc));
                 var workDir = SettingsControls.Text(item.WorkingDirectory, v => { item.WorkingDirectory = Nullable(v); Changed(); }, 260);
                 cards.Add(new SettingsCard(Glyphs.Folder, s.WorkingDir, s.WorkingDirDesc,
                     SettingsControls.Row(workDir, FolderButton(w, workDir, s.ChooseFolder))));
-                cards.Add(SettingsControls.ToggleCard(Glyphs.Lock, s.RunAsAdmin, s.RunAsAdminDesc, item.RunAsAdmin, v => item.RunAsAdmin = v, Changed));
+                cards.Add(AdminCard());
+                break;
+            case DockItemKind.App:
+                cards.Add(new SettingsCard(Glyphs.Apps, s.App, s.AppDesc,
+                    SettingsControls.Row(path, SettingsControls.TextButton(s.Choose, () => w.Push(InstalledAppsPage.Create(w, dock, item))))));
+                cards.Add(ArgumentsCard(s.AppArgumentsDesc));
+                if (manager.Apps.CanElevate(item.Path)) cards.Add(AdminCard());
                 break;
             case DockItemKind.File:
                 cards.Add(new SettingsCard(Glyphs.Document, s.FileOrFolder, s.FileOrFolderDesc,
@@ -98,7 +110,7 @@ internal static class ItemPage
                 break;
         }
 
-        if (item.Kind != DockItemKind.Link)
+        if (item.Kind is not (DockItemKind.Link or DockItemKind.App) && !AppNames.IsShellName(item.Path))
         {
             locateButton = SettingsControls.TextButton(s.Open, () => manager.RevealTarget(item));
             locate = new SettingsCard(Glyphs.Folder, s.OpenFileLocation, null, locateButton).TrimDescription();

@@ -22,6 +22,9 @@ public sealed class DockWindow : Window
 {
     private const double BarPadding = 6;
 
+    // Packaged apps and other shell objects without a file path are dragged only in this format, not as files.
+    private static readonly DataFormat<byte[]> ShellIdList = DataFormat.CreateBytesPlatformFormat("Shell IDList Array");
+
     private readonly DockConfig _config;
     private readonly DockManager _manager;
     private readonly ILauncher _launcher;
@@ -261,7 +264,7 @@ public sealed class DockWindow : Window
         var s = Loc.S;
         var item = view.Item;
         var locate = MenuEntry(s.OpenFileLocation, Glyphs.Folder, () => _manager.RevealTarget(item));
-        locate.IsVisible = item.Kind != DockItemKind.Link;
+        locate.IsVisible = item.Kind is not (DockItemKind.Link or DockItemKind.App) && !AppNames.IsShellName(item.Path);
         var menu = new ContextMenu
         {
             ItemsSource = new Control[]
@@ -645,11 +648,12 @@ public sealed class DockWindow : Window
         return _views.Count;
     }
 
-    private static bool HasFiles(DragEventArgs e) => e.DataTransfer.TryGetFiles() is { } files && files.Any();
+    private static bool CanDrop(DragEventArgs e) =>
+        e.DataTransfer.Contains(ShellIdList) || (e.DataTransfer.TryGetFiles() is { } files && files.Any());
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        if (!HasFiles(e))
+        if (!CanDrop(e))
         {
             e.DragEffects = DragDropEffects.None;
             return;
@@ -684,33 +688,30 @@ public sealed class DockWindow : Window
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        var files = e.DataTransfer.TryGetFiles();
-        if (files == null)
-        {
-            EndDropPreview();
-            return;
-        }
-
         var p = e.GetPosition(_panel);
         var slot = InsertionSlot(Horizontal ? p.X : p.Y);
         var added = new List<DockItem>();
-        foreach (var file in files)
+        foreach (var file in e.DataTransfer.TryGetFiles() ?? [])
         {
-            if (file.TryGetLocalPath() is not { } path) continue;
-            var item = _manager.CreateItem(path);
-            _config.Items.Insert(Math.Min(slot + added.Count, _config.Items.Count), item);
-            added.Add(item);
+            if (file.TryGetLocalPath() is { } path) added.Add(_manager.CreateItem(path));
         }
 
+        // File drags carry the ID list too, so it is only read when there were no file paths.
+        if (added.Count == 0 && e.DataTransfer.TryGetValue(ShellIdList) is { } idList)
+            added = _manager.CreateItems(idList);
+
+        for (var i = 0; i < added.Count; i++)
+            _config.Items.Insert(Math.Min(slot + i, _config.Items.Count), added[i]);
+
         e.Handled = true;
-        _dragOver = false;
-        _dropSlot = -1;
         if (added.Count == 0)
         {
-            EndDropPreview();
+            EndDropPreview(); // closes the gap, so _dropSlot must still be set
             return;
         }
 
+        _dragOver = false;
+        _dropSlot = -1;
         OnItemsEdited();
         // Open the editor after the OLE drop call has returned.
         Dispatcher.UIThread.Post(() =>

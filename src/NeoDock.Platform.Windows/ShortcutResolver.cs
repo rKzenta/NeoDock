@@ -15,6 +15,7 @@ public sealed unsafe partial class Win32ShortcutResolver : IShortcutResolver
     private const int SlgpRawPath = 4;
     private const uint SldfRunAsUser = 0x2000;
     private const uint SigdnDesktopAbsoluteParsing = 0x80028000;
+    private const uint SigdnNormalDisplay = 0;
 
     private static readonly Guid ClsidShellLink = new("00021401-0000-0000-C000-000000000046");
     private static readonly Guid IidShellLinkW = new("000214F9-0000-0000-C000-000000000046");
@@ -36,6 +37,105 @@ public sealed unsafe partial class Win32ShortcutResolver : IShortcutResolver
         }
 
         return null;
+    }
+
+    public IReadOnlyList<DockItem> ResolveShellItems(byte[] idListArray)
+    {
+        var items = new List<DockItem>();
+        try
+        {
+            CoInitializeEx(0, 2);
+
+            // CIDA: uint count; uint offsets[count + 1]. offsets[0] is the parent PIDL, the rest are children
+            // relative to it. Another process wrote it, so nothing is read before it is known to lie in the buffer.
+            long length = idListArray.Length;
+            if (length < 8) return items;
+            fixed (byte* data = idListArray)
+            {
+                var count = *(uint*)data;
+                if (count < 1 || 4 + 4 * ((long)count + 1) > length) return items;
+                var offsets = (uint*)(data + 4);
+                if (!IsIdList(data, length, offsets[0])) return items;
+
+                for (long i = 1; i <= count; i++)
+                {
+                    if (!IsIdList(data, length, offsets[i])) continue;
+                    var pidl = ILCombine(data + offsets[0], data + offsets[i]);
+                    if (pidl == null) continue;
+                    try
+                    {
+                        if (ShellItem(pidl, null, null) is { } item) items.Add(item);
+                    }
+                    finally
+                    {
+                        CoTaskMemFree(pidl);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Whatever could be read so far is returned.
+        }
+
+        return items;
+    }
+
+    /// <summary>Whether a whole ID list (size-prefixed entries ending with a zero size) fits in the buffer at <paramref name="offset"/>.</summary>
+    private static bool IsIdList(byte* data, long length, long offset)
+    {
+        while (offset + 2 <= length)
+        {
+            var cb = data[offset] | (data[offset + 1] << 8);
+            if (cb == 0) return true;
+            if (cb < 2 || offset + cb > length) return false;
+            offset += cb;
+        }
+
+        return false;
+    }
+
+    /// <summary>The item for a shell object; null when the shell cannot name it. A null label means its display name.</summary>
+    private static DockItem? ShellItem(void* pidl, string? label, string? icon)
+    {
+        if (NameFromIdList(pidl, SigdnDesktopAbsoluteParsing) is not { } name) return null;
+
+        var kind = DockItemKind.File;
+        string path;
+        if (AppNames.PackagedId(name) is { } id)
+        {
+            kind = DockItemKind.App;
+            path = AppNames.Prefix + id;
+        }
+        else if (name.StartsWith("::", StringComparison.Ordinal))
+        {
+            path = "shell:" + name;
+        }
+        else if (System.IO.Path.IsPathFullyQualified(name))
+        {
+            path = name;
+        }
+        else
+        {
+            // A desktop program listed in the Applications folder is named by its bare AppUserModelID.
+            path = Parses(AppNames.Prefix + name) ? AppNames.Prefix + name : name;
+        }
+
+        return new DockItem
+        {
+            Kind = kind,
+            Label = label ?? NameFromIdList(pidl, SigdnNormalDisplay) ?? name,
+            Path = path,
+            IconPath = icon,
+        };
+    }
+
+    private static bool Parses(string name)
+    {
+        void* pidl;
+        if (SHParseDisplayName(name, 0, &pidl, 0, null) != 0 || pidl == null) return false;
+        CoTaskMemFree(pidl);
+        return true;
     }
 
     private static DockItem? ResolveUrl(string path)
@@ -106,15 +206,24 @@ public sealed unsafe partial class Win32ShortcutResolver : IShortcutResolver
             if (string.IsNullOrWhiteSpace(target))
             {
                 // Control Panel items, Store apps and other targets that are not file-system paths.
-                var parsing = GetParsingName(link);
-                if (parsing == null) return null;
-                return new DockItem
+                void* pidl;
+                // IShellLinkW::GetIDList = slot 4.
+                if (((delegate* unmanaged[Stdcall]<void*, void**, int>)(*(nint**)link)[4])(link, &pidl) != 0 || pidl == null) return null;
+                try
                 {
-                    Kind = DockItemKind.File,
-                    Label = label,
-                    Path = parsing.StartsWith("::", StringComparison.Ordinal) ? "shell:" + parsing : parsing,
-                    IconPath = icon,
-                };
+                    var item = ShellItem(pidl, label, icon);
+                    if (item is { Kind: DockItemKind.App })
+                    {
+                        item.Arguments = Nullable(arguments);
+                        item.RunAsAdmin = runAsAdmin;
+                    }
+
+                    return item;
+                }
+                finally
+                {
+                    CoTaskMemFree(pidl);
+                }
             }
 
             var expanded = Environment.ExpandEnvironmentVariables(target);
@@ -173,7 +282,7 @@ public sealed unsafe partial class Win32ShortcutResolver : IShortcutResolver
     private static int QueryInterface(void* obj, Guid* iid, void** result) =>
         ((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)(*(nint**)obj)[0])(obj, iid, result);
 
-    private static void Release(void* obj)
+    internal static void Release(void* obj)
     {
         if (obj != null) ((delegate* unmanaged[Stdcall]<void*, uint>)(*(nint**)obj)[2])(obj);
     }
@@ -200,22 +309,12 @@ public sealed unsafe partial class Win32ShortcutResolver : IShortcutResolver
         return hr < 0 || buf[0] == 0 ? null : new string(buf);
     }
 
-    private static string? GetParsingName(void* link)
+    private static string? NameFromIdList(void* pidl, uint sigdn)
     {
-        void* pidl;
-        // IShellLinkW::GetIDList = slot 4.
-        if (((delegate* unmanaged[Stdcall]<void*, void**, int>)(*(nint**)link)[4])(link, &pidl) != 0 || pidl == null) return null;
-        try
-        {
-            char* name;
-            if (SHGetNameFromIDList(pidl, SigdnDesktopAbsoluteParsing, &name) != 0 || name == null) return null;
-            try { return new string(name); }
-            finally { CoTaskMemFree(name); }
-        }
-        finally
-        {
-            CoTaskMemFree(pidl);
-        }
+        char* name;
+        if (SHGetNameFromIDList(pidl, sigdn, &name) != 0 || name == null) return null;
+        try { return new string(name); }
+        finally { CoTaskMemFree(name); }
     }
 
     [LibraryImport("ole32.dll")]
@@ -229,6 +328,12 @@ public sealed unsafe partial class Win32ShortcutResolver : IShortcutResolver
 
     [LibraryImport("shell32.dll")]
     private static partial int SHGetNameFromIDList(void* pidl, uint sigdn, char** name);
+
+    [LibraryImport("shell32.dll")]
+    private static partial void* ILCombine(void* parent, void* child);
+
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SHParseDisplayName(string name, nint bindCtx, void** pidl, uint attrsIn, uint* attrsOut);
 
     [LibraryImport("msi.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial uint MsiGetShortcutTargetW(string shortcut, char* product, char* feature, char* component);

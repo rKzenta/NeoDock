@@ -31,6 +31,7 @@ public partial class App : Application
             var store = new ConfigStore(configPath);
             var isNew = !File.Exists(configPath);
             var config = store.Load();
+            if (AppNames.Repair(config)) store.Save(config);
             Loc.Apply(config.Language);
             Themes.Apply(config.Theme);
 
@@ -44,7 +45,8 @@ public partial class App : Application
             if (pretendIndex >= 0 && pretendIndex + 1 < args.Length && Version.TryParse(args[pretendIndex + 1], out var pretend))
                 current = pretend;
 
-            _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(), new Win32ShortcutResolver(), new AppBarReserver(), new RegistryAutoStart(), current);
+            var apps = new ShellAppCatalog();
+            _manager = new DockManager(config, store, new Win32IconProvider(), new ShellLauncher(apps), new Win32ShortcutResolver(), new AppBarReserver(), new RegistryAutoStart(), apps, current);
             _manager.Start();
             _manager.Updates.ApplyAutoCheck();
             foreach (var window in _manager.Windows)
@@ -53,7 +55,7 @@ public partial class App : Application
             SetUpTrayIcon(desktop);
             SingleInstance.Listen(() => Avalonia.Threading.Dispatcher.UIThread.Post(() => _manager.ShowSettings()));
 
-            // `--settings [dock|items|item|general|about]` opens the settings window on that page (for testing).
+            // `--settings [dock|items|item|apps|general|about]` opens the settings window on that page (for testing).
             var settingsIndex = Array.IndexOf(args, "--settings");
             if (settingsIndex >= 0)
                 _manager.ShowSettingsPage(settingsIndex + 1 < args.Length ? args[settingsIndex + 1] : "dock");

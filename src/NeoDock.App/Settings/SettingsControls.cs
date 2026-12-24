@@ -20,6 +20,8 @@ internal static class Glyphs
 
     public const string Copy = "";
 
+    public const string Apps = "\uE71D"; // AllApps
+
     /// <summary>Arrow pointing at the screen edge the dock sits on.</summary>
     public static string ForEdge(Edge edge) => edge switch
     {
@@ -33,6 +35,7 @@ internal static class Glyphs
     {
         DockItemKind.Program => Play,
         DockItemKind.File => Document,
+        DockItemKind.App => Apps,
         _ => Link,
     };
 }
@@ -261,6 +264,16 @@ internal static class SettingsControls
         ToolTip.SetTip(b, tooltip);
         b.Click += (_, _) => click();
         return b;
+    }
+
+    /// <summary>Puts a real icon in front of a card's text, in place of the glyph column.</summary>
+    public static Control WithIcon(SettingsCard card, Image icon)
+    {
+        var grid = (Grid)card.Child!;
+        icon.Margin = new Thickness(0, 0, 14, 0);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Insert(0, icon);
+        return card;
     }
 
     /// <summary>A button that asks "are you sure" in a small flyout before running a destructive action.</summary>

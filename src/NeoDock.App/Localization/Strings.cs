@@ -3,7 +3,7 @@ namespace NeoDock.App;
 /// <summary>
 /// Every user-visible text of the app. Members are <c>required</c>, so adding one makes the build fail
 /// until both <see cref="En"/> and <see cref="Ru"/> provide it. Enum-indexed arrays follow the enum order
-/// (<c>Edge</c>: Left, Top, Right, Bottom; <c>ActivationFx</c>: None, Blink, Bounce; <c>DockItemKind</c>: Program, File, Link).
+/// (<c>Edge</c>: Left, Top, Right, Bottom; <c>ActivationFx</c>: None, Blink, Bounce; <c>DockItemKind</c>: Program, File, Link, App).
 /// </summary>
 public sealed partial class Strings
 {
@@ -114,6 +114,19 @@ public sealed partial class Strings
     public required string ConvertToStandalone { get; init; }
     public required string ShortcutUnreadable { get; init; }
     public required string RemoveItemDesc { get; init; }
+
+    // Packaged apps: the item page and the installed apps page
+    public required string AddApps { get; init; }
+    public required string InstalledApps { get; init; }
+    public required string SearchApps { get; init; }
+    public required string LoadingApps { get; init; }
+    public required string NoApps { get; init; }
+    public required string NoAppMatches { get; init; }
+    public required string Add { get; init; }
+    public required string Added { get; init; }
+    public required string App { get; init; }
+    public required string AppDesc { get; init; }
+    public required string AppArgumentsDesc { get; init; }
 
     // Icon picker
     public required string ChooseIconTitle { get; init; }

@@ -50,6 +50,13 @@ public sealed unsafe partial class Win32IconProvider : IIconProvider
                 return ProtocolIcon(path) is { } icon ? FromIconFile(icon, size) : null;
             }
 
+            if (item.Kind == DockItemKind.App) path = AppNames.ShellPath(path);
+            if (AppNames.IsShellName(path))
+            {
+                // Asked first because the image lists give packaged apps a small, padded icon.
+                return FromShellItem(path.Trim(), size) ?? FromShell(path.Trim(), size);
+            }
+
             if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
             {
                 var iconFile = ReadUrlIcon(path);
@@ -197,62 +204,99 @@ public sealed unsafe partial class Win32IconProvider : IIconProvider
         return true;
     }
 
+    /// <summary>The shell's own rendering of an item at the requested size; null when it has none.</summary>
+    private static IconBitmap? FromShellItem(string path, int size)
+    {
+        var factory = ShellAppCatalog.CreateShellItem(path, IidShellItemImageFactory);
+        if (factory == null) return null;
+        try
+        {
+            nint hbm;
+            // IShellItemImageFactory::GetImage = slot 3; the SIZE argument travels by value in one 64-bit register.
+            var getImage = (delegate* unmanaged[Stdcall]<void*, long, int, nint*, int>)(*(nint**)factory)[3];
+            if (getImage(factory, ((long)size << 32) | (uint)size, SiigbfIconOnly, &hbm) != 0 || hbm == 0) return null;
+            try
+            {
+                // The pixels already carry straight alpha.
+                var bmp = ReadBitmap(hbm, 0);
+                return bmp != null && HasAlpha(bmp.Pixels) ? bmp : null;
+            }
+            finally
+            {
+                DeleteObject(hbm);
+            }
+        }
+        finally
+        {
+            Win32ShortcutResolver.Release(factory);
+        }
+    }
+
     private static IconBitmap? ToBitmap(nint hIcon)
     {
         if (!GetIconInfo(hIcon, out var ii)) return null;
         try
         {
-            if (ii.hbmColor == 0) return null;
-            var bm = new Bitmap();
-            GetObjectW(ii.hbmColor, sizeof(Bitmap), &bm);
-            int w = bm.bmWidth, h = bm.bmHeight;
-            if (w <= 0 || h <= 0) return null;
-
-            var pixels = new byte[w * h * 4];
-            var hdc = GetDC(0);
-            try
-            {
-                var bi = new BitmapInfoHeader
-                {
-                    biSize = (uint)sizeof(BitmapInfoHeader), biWidth = w, biHeight = -h, // top-down
-                    biPlanes = 1, biBitCount = 32,
-                };
-                fixed (byte* p = pixels)
-                {
-                    GetDIBits(hdc, ii.hbmColor, 0, (uint)h, p, &bi, 0);
-                }
-
-                // Icons without an alpha channel carry transparency in the monochrome mask.
-                var hasAlpha = false;
-                for (var i = 3; i < pixels.Length; i += 4)
-                {
-                    if (pixels[i] != 0) { hasAlpha = true; break; }
-                }
-
-                if (!hasAlpha && ii.hbmMask != 0)
-                {
-                    var mask = new byte[w * h * 4];
-                    fixed (byte* p = mask)
-                    {
-                        GetDIBits(hdc, ii.hbmMask, 0, (uint)h, p, &bi, 0);
-                    }
-
-                    for (var i = 0; i < pixels.Length; i += 4)
-                        pixels[i + 3] = (byte)(mask[i] == 0 ? 255 : 0);
-                }
-            }
-            finally
-            {
-                ReleaseDC(0, hdc);
-            }
-
-            return new IconBitmap { Width = w, Height = h, Pixels = pixels };
+            return ii.hbmColor == 0 ? null : ReadBitmap(ii.hbmColor, ii.hbmMask);
         }
         finally
         {
             if (ii.hbmColor != 0) DeleteObject(ii.hbmColor);
             if (ii.hbmMask != 0) DeleteObject(ii.hbmMask);
         }
+    }
+
+    /// <summary>Top-down BGRA pixels of a bitmap; the caller keeps ownership of both handles.</summary>
+    private static IconBitmap? ReadBitmap(nint hbmColor, nint hbmMask)
+    {
+        var bm = new Bitmap();
+        GetObjectW(hbmColor, sizeof(Bitmap), &bm);
+        int w = bm.bmWidth, h = bm.bmHeight;
+        if (w <= 0 || h <= 0) return null;
+
+        var pixels = new byte[w * h * 4];
+        var hdc = GetDC(0);
+        try
+        {
+            var bi = new BitmapInfoHeader
+            {
+                biSize = (uint)sizeof(BitmapInfoHeader), biWidth = w, biHeight = -h, // top-down
+                biPlanes = 1, biBitCount = 32,
+            };
+            fixed (byte* p = pixels)
+            {
+                GetDIBits(hdc, hbmColor, 0, (uint)h, p, &bi, 0);
+            }
+
+            // Icons without an alpha channel carry transparency in the monochrome mask.
+            if (!HasAlpha(pixels) && hbmMask != 0)
+            {
+                var mask = new byte[w * h * 4];
+                fixed (byte* p = mask)
+                {
+                    GetDIBits(hdc, hbmMask, 0, (uint)h, p, &bi, 0);
+                }
+
+                for (var i = 0; i < pixels.Length; i += 4)
+                    pixels[i + 3] = (byte)(mask[i] == 0 ? 255 : 0);
+            }
+        }
+        finally
+        {
+            ReleaseDC(0, hdc);
+        }
+
+        return new IconBitmap { Width = w, Height = h, Pixels = pixels };
+    }
+
+    private static bool HasAlpha(byte[] pixels)
+    {
+        for (var i = 3; i < pixels.Length; i += 4)
+        {
+            if (pixels[i] != 0) return true;
+        }
+
+        return false;
     }
 
     // ---- Win32 ----
@@ -270,6 +314,8 @@ public sealed unsafe partial class Win32IconProvider : IIconProvider
     private static partial void CoTaskMemFree(void* p);
     private const int ILD_TRANSPARENT = 1;
     private static readonly Guid IidImageList = new("46EB5926-582E-4017-9FDF-E8998DAA0950");
+    private static readonly Guid IidShellItemImageFactory = new("bcc18b79-ba16-442f-80c4-8a59c30c463b");
+    private const int SiigbfIconOnly = 0x4;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct IconInfo
