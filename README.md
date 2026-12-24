@@ -26,8 +26,8 @@ It is a single native executable (no .NET runtime to install), starts instantly 
 
 - **Any number of docks** on any edge of any monitor, each with its own icon size, spacing, opacity and position along the edge.
 - **Hover magnification**: the icon under the pointer grows and shows its name.
-- **Programs, apps, files, folders and links**: arguments, working folder and *Run as administrator* for programs; `.lnk`
-  and `.url` shortcuts are turned into standalone items when you add them.
+- **Programs, apps, files, folders and links**: arguments, working folder, *Run as administrator* and *Run as a different
+  user* for programs; `.lnk` and `.url` shortcuts are turned into standalone items when you add them.
 - **Microsoft Store and other packaged apps**: pick them from a searchable list or drag them onto a dock. They take
   arguments, and those that are desktop apps can also run as administrator.
 - **Drag and drop**: drop files from Explorer or apps from `shell:AppsFolder` onto a dock to add them, drag icons to reorder

@@ -97,6 +97,11 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
 - Only packaged *desktop* apps can be elevated (`System.AppUserModel.HostEnvironment` = 2; UWP apps report 1), so
   `IAppCatalog.CanElevate` gates both the switch and the `runas` verb.
 - App icons come from `IShellItemImageFactory` (straight alpha); the shell image lists give packaged apps a small, padded one.
+- "Run as a different user" is the shell verb `runasuser` (Program items; `Shortcuts.CanRunAsDifferentUser`: `.exe`, `.bat`,
+  `.cmd`, `.msc`), so Windows handles the password. The call blocks while the prompt is open, so `ShellLauncher` makes it on its
+  own STA thread with `ErrorDialog` on, and defaults the working folder to the program's (or System32). `RunAsAdmin` and
+  `RunAsDifferentUser` exclude each other. When the target is replaced, app pick mode resets both, while `ConvertShortcut` resets
+  `RunAsDifferentUser` and takes `RunAsAdmin` from the shortcut (a `.lnk`'s `SldfRunAsUser` bit means "as administrator").
 
 ## UI and localization
 

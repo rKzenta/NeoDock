@@ -51,3 +51,6 @@ A dock finds its monitor by GDI device name and falls back to the monitor index 
 - Bare program names such as `calc.exe` launch through `PATH` but get no icon.
 - An advertised MSI shortcut whose key path is a data file (for example some WSL Start-menu entries) resolves to that file.
 - The IME is disabled on the UI thread (needed to keep topmost z-order working), so CJK input methods do not work in text fields.
+- *Run as a different user* is not offered for packaged apps, `.ps1`, `.com`, shortcuts or bare names without an
+  extension. It needs the Secondary Logon service and an account with a password. The other account must have access to
+  the program and the working folder, and does not see your mapped network drives.

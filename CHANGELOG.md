@@ -14,6 +14,8 @@ All notable changes to NeoDock are documented here. The format follows
   install steps, deployed from `site/` by GitHub Actions.
 - Screenshots of all three themes (Neon, Dark, Light); the README now shows the Neon ones. `capture.ps1` takes a
   `-Theme` switch, uses a matching desktop background per theme and restores your wallpaper afterwards.
+- *Run as a different user* for programs (`.exe`, `.bat`, `.cmd`, `.msc`): Windows asks for the account at every
+  start, NeoDock stores nothing.
 
 ### Fixed
 - Shortcuts to Store apps became items without an icon or a working target. Items already saved that way are repaired
