@@ -6,8 +6,8 @@ NeoDock is a C# / [Avalonia](https://avaloniaui.net/) application for Windows, c
 
 | Project | Target | Contents |
 | --- | --- | --- |
-| `src/NeoDock.Core` | `net10.0` | Config model (`AppConfig`, `DockConfig`, `DockItem`), source-generated JSON store (`ConfigStore`, `ConfigJsonContext`), platform interfaces (`IIconProvider`, `ILauncher`, `IShortcutResolver`, `IScreenReserver`, `IAutoStart`), the GitHub update source. |
-| `src/NeoDock.Platform.Windows` | `net10.0-windows` | Win32 implementations: icon extraction (`PrivateExtractIconsW`, shell image lists), shell launching and *Open file location*, `.lnk` / `.url` reading, AppBar reservation, autostart, window styles and z-order (`NativeWindow`). |
+| `src/NeoDock.Core` | `net10.0` | Config model (`AppConfig`, `DockConfig`, `DockItem`), source-generated JSON store (`ConfigStore`, `ConfigJsonContext`), platform interfaces (`IIconProvider`, `ILauncher`, `IShortcutResolver`, `IAppCatalog`, `IScreenReserver`, `IAutoStart`), the names of packaged apps (`AppNames`), the GitHub update source. |
+| `src/NeoDock.Platform.Windows` | `net10.0-windows` | Win32 implementations: icon extraction (`PrivateExtractIconsW`, shell image lists, `IShellItemImageFactory` for `shell:` names), the packaged-app list (`shell:AppsFolder`), shell launching and *Open file location*, `.lnk` / `.url` and dragged shell ID list reading, AppBar reservation, autostart, window styles and z-order (`NativeWindow`). |
 | `src/NeoDock.App` | `net10.0-windows` | Avalonia UI, published as `NeoDock.exe`. |
 | `installer/NeoDock.Installer` | WiX 5 | Per-user MSI. |
 
@@ -22,6 +22,11 @@ NeoDock is a C# / [Avalonia](https://avaloniaui.net/) application for Windows, c
   right-click menu (`DockMenu`) backed by `DockManager.DuplicateDock` / `MoveDock` / `RemoveDock`.
   The pages in `Settings/` are built in code from `SettingsCard` / `SettingsControls`; they hold model objects, so a change made on
   the dock itself (menu, drag, drop) refreshes the open pages.
+- **Packaged apps** are items of kind `App` whose path is `shell:AppsFolder\<AppUserModelID>`. They have no file path, so
+  a drag from `shell:AppsFolder` carries only a `Shell IDList Array`, which `IShortcutResolver.ResolveShellItems` turns into
+  items when a drop has no files. The *Installed apps* page (`Settings/InstalledAppsPage.cs`) lists them through
+  `IAppCatalog` and loads their icons on a background thread. An app with arguments is started through
+  `IApplicationActivationManager`, otherwise by the shell.
 - **`DockMarker`** is a separate click-through overlay window that points at the dock being edited.
 - **`UpdateManager`** checks GitHub Releases and installs a newer MSI after the user confirmed.
 - **Localization**: every user-visible text comes from `Strings` (`Strings.En.cs`, `Strings.Ru.cs`) through `Loc.S`.
@@ -31,8 +36,8 @@ NeoDock is a C# / [Avalonia](https://avaloniaui.net/) application for Windows, c
 
 - No runtime reflection. JSON goes through source-generated contexts; every serialized type is registered in one.
 - Compiled bindings only.
-- Win32 calls use source-generated `[LibraryImport]`; COM interfaces (`IShellLinkW`, image lists) are called by vtable slot
-  instead of reflection-based COM interop. Interop structs stay blittable.
+- Win32 calls use source-generated `[LibraryImport]`; COM interfaces (`IShellLinkW`, `IShellItem`, image lists) are called by
+  vtable slot instead of reflection-based COM interop. Interop structs stay blittable.
 - The publish must stay free of trim and AOT warnings.
 
 ## Configuration

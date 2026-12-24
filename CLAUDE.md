@@ -26,8 +26,8 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
 ## Build and publish
 
 - Debug build: `dotnet build NeoDock.slnx`
-- NativeAOT publish needs the MSVC environment. From PowerShell run:
-  `cmd.exe /c "D:\User\repos\NeoDock\publish-aot.bat"`
+- NativeAOT publish needs the MSVC environment. From PowerShell, in the repo root, run:
+  `cmd.exe /c .\publish-aot.bat`
   (Git Bash mangles `cmd /c`; the "vswhere.exe is not recognized" line from `vcvars64` is harmless.)
 - Output: `src/NeoDock.App/bin/x64/Release/net10.0-windows/win-x64/publish/NeoDock.exe`.
 
@@ -43,7 +43,8 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
 ## Config
 
 - `NeoDock.exe --config <path>` (also skips the single-instance guard) uses a scratch config file for testing.
-- `NeoDock.exe --settings [dock|items|item|general|about]` opens the settings window on that page at startup (testing aid, handy for screenshots).
+- `NeoDock.exe --settings [dock|items|item|apps|general|about]` opens the settings window on that page at startup (testing aid, handy for screenshots).
+  Do not put a screenshot of `apps` (*Installed apps*) into the repo: it shows the user's own app list.
 - Docks identify their monitor by GDI device name (`MonitorDevice`), falling back to `MonitorIndex`.
 
 - Stored at `%AppData%\NeoDock\config.json` (`ConfigStore`).
@@ -85,6 +86,17 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
 - Item kinds: `DockItemKind.Program` is 0 on purpose (items saved before kinds existed deserialize as Program and still launch through a `.lnk`/`.url` path). Shortcuts are turned into standalone items only on drop/add (`DockManager.CreateItem`) or by the manual Convert buttons, never silently on load.
 - Icon path form `file,index` is the ordinal passed to `PrivateExtractIconsW` (negative = resource ID); `IIconProvider.CountIcons` uses the same call with no buffer. `IconPickerPage` fills its grid in `Dispatcher` background batches because shell32/imageres hold hundreds of icons.
 - `Win32ShortcutResolver` calls `IShellLinkW` by vtable slot (GetPath 3, GetIDList 4, GetDescription 6, GetWorkingDirectory 8, GetArguments 10, GetIconLocation 16; `IShellLinkDataList.GetFlags` 6). Read the path with `SLGP_RAWPATH` so `%VARS%` stay portable and expand only when launching.
+
+- Packaged (MSIX/Store) apps have no file path: they are `DockItemKind.App` with `shell:AppsFolder\<AUMID>`. A shortcut to
+  one yields the *bare* AUMID as its parsing name, which does not parse back, so it must get the prefix (`AppNames.Repair`
+  fixes items saved without it, `AppNames.ShellPath` covers an App path typed without it). `AppNames.IsPackagedId` tells
+  them from desktop programs, which also have AUMIDs; those stay `File` items with the `shell:AppsFolder\` name (as
+  `Program`, Chrome web apps would lose their icon and arguments).
+- A drag from `shell:AppsFolder` carries no `CF_HDROP`, only `Shell IDList Array`. File drags carry both, so the ID list is
+  read only when there are no files. Its bytes come from another process: bounds-check before handing them to the shell.
+- Only packaged *desktop* apps can be elevated (`System.AppUserModel.HostEnvironment` = 2; UWP apps report 1), so
+  `IAppCatalog.CanElevate` gates both the switch and the `runas` verb.
+- App icons come from `IShellItemImageFactory` (straight alpha); the shell image lists give packaged apps a small, padded one.
 
 ## UI and localization
 

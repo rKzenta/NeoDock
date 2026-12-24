@@ -26,9 +26,12 @@ It is a single native executable (no .NET runtime to install), starts instantly 
 
 - **Any number of docks** on any edge of any monitor, each with its own icon size, spacing, opacity and position along the edge.
 - **Hover magnification**: the icon under the pointer grows and shows its name.
-- **Programs, files, folders and links**: arguments, working folder and *Run as administrator* for programs; `.lnk` and `.url`
-  shortcuts are turned into standalone items when you add them.
-- **Drag and drop**: drop files from Explorer onto a dock to add them, drag icons to reorder them.
+- **Programs, apps, files, folders and links**: arguments, working folder and *Run as administrator* for programs; `.lnk`
+  and `.url` shortcuts are turned into standalone items when you add them.
+- **Microsoft Store and other packaged apps**: pick them from a searchable list or drag them onto a dock. They take
+  arguments, and those that are desktop apps can also run as administrator.
+- **Drag and drop**: drop files from Explorer or apps from `shell:AppsFolder` onto a dock to add them, drag icons to reorder
+  them.
 - **Icons from anywhere**: the target's own icon, any `.ico` / image file, or any icon inside an `.exe` / `.dll` through the icon picker.
 - **Stay below windows**: a dock can sit beneath other windows and come up when the pointer rests on the screen edge;
   fullscreen games and videos do not trigger it.
@@ -68,7 +71,8 @@ Remove NeoDock in *Settings → Apps → Installed apps*. This also deletes its 
 
 ## Using NeoDock
 
-- **Add items**: drop files, folders or shortcuts onto a dock, or use *Add items…* on the dock's *Items* page.
+- **Add items**: drop files, folders, shortcuts or apps onto a dock, or use *Add items…* and *Add apps…* on the dock's
+  *Items* page.
 - **Right-click** an icon to edit or remove it, open its file location, or open the dock's settings.
 - **Tray icon**: opens the settings for NeoDock or for a single dock, and exits the app.
 - **Start with Windows** is on by default and can be switched off under *Settings → General*.

@@ -6,10 +6,18 @@ All notable changes to NeoDock are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Packaged (Microsoft Store / MSIX) apps as a new item type, *App*, with arguments and, for packaged desktop apps,
+  *Run as administrator*.
+- *Installed apps* page: search the packaged apps and add them to a dock (*Add apps…* on the *Items* page).
+- Apps can be dragged onto a dock, for example from `shell:AppsFolder`.
 - Project website at https://rkzenta.github.io/NeoDock/ with a live demo dock, features, screenshots and the
   install steps, deployed from `site/` by GitHub Actions.
 - Screenshots of all three themes (Neon, Dark, Light); the README now shows the Neon ones. `capture.ps1` takes a
   `-Theme` switch, uses a matching desktop background per theme and restores your wallpaper afterwards.
+
+### Fixed
+- Shortcuts to Store apps became items without an icon or a working target. Items already saved that way are repaired
+  at startup.
 
 ## [1.1.4] - 2026-12-12
 
