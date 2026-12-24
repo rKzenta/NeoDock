@@ -21,6 +21,8 @@ public sealed unsafe partial class ShellLauncher(IAppCatalog apps) : ILauncher
         // Paths may arrive wrapped in quotes (e.g. "Copy as path"); raw shortcut targets may use %VARS%.
         var path = Environment.ExpandEnvironmentVariables(item.Path.Trim('"'));
         if (item.Kind == DockItemKind.App) path = AppNames.ShellPath(path);
+        // The shell expands arguments only when it runs a .lnk itself, so raw shortcut arguments need it here.
+        var arguments = Environment.ExpandEnvironmentVariables(item.Arguments ?? "");
         var startInfo = new ProcessStartInfo
         {
             FileName = path,
@@ -31,9 +33,9 @@ public sealed unsafe partial class ShellLauncher(IAppCatalog apps) : ILauncher
         {
             // A leftover RunAsAdmin is ignored for apps that Windows cannot elevate.
             var elevate = item.RunAsAdmin && apps.CanElevate(path);
-            if (!elevate && !string.IsNullOrEmpty(item.Arguments) && AppNames.PackagedId(path) is { } appId)
+            if (!elevate && !string.IsNullOrEmpty(arguments) && AppNames.PackagedId(path) is { } appId)
             {
-                ActivateApp(appId, item.Arguments);
+                ActivateApp(appId, arguments);
                 return;
             }
 
@@ -42,16 +44,16 @@ public sealed unsafe partial class ShellLauncher(IAppCatalog apps) : ILauncher
                 startInfo.Verb = "runas";
             }
 
-            if (!string.IsNullOrEmpty(item.Arguments))
+            if (!string.IsNullOrEmpty(arguments))
             {
-                startInfo.Arguments = item.Arguments;
+                startInfo.Arguments = arguments;
             }
         }
         else if (item.Kind == DockItemKind.Program)
         {
-            if (!string.IsNullOrEmpty(item.Arguments))
+            if (!string.IsNullOrEmpty(arguments))
             {
-                startInfo.Arguments = item.Arguments;
+                startInfo.Arguments = arguments;
             }
 
             if (!string.IsNullOrEmpty(item.WorkingDirectory))

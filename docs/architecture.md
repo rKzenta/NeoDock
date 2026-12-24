@@ -54,3 +54,4 @@ A dock finds its monitor by GDI device name and falls back to the monitor index 
 - *Run as a different user* is not offered for packaged apps, `.ps1`, `.com`, shortcuts or bare names without an
   extension. It needs the Secondary Logon service and an account with a password. The other account must have access to
   the program and the working folder, and does not see your mapped network drives.
+  `%VARS%` in the item are expanded with the environment of the account running the dock, not the chosen one.

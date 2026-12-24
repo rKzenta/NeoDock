@@ -85,7 +85,7 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
 - `python` is only the Store stub on this machine; do scripted edits with the Edit tool or sed.
 - Item kinds: `DockItemKind.Program` is 0 on purpose (items saved before kinds existed deserialize as Program and still launch through a `.lnk`/`.url` path). Shortcuts are turned into standalone items only on drop/add (`DockManager.CreateItem`) or by the manual Convert buttons, never silently on load.
 - Icon path form `file,index` is the ordinal passed to `PrivateExtractIconsW` (negative = resource ID); `IIconProvider.CountIcons` uses the same call with no buffer. `IconPickerPage` fills its grid in `Dispatcher` background batches because shell32/imageres hold hundreds of icons.
-- `Win32ShortcutResolver` calls `IShellLinkW` by vtable slot (GetPath 3, GetIDList 4, GetDescription 6, GetWorkingDirectory 8, GetArguments 10, GetIconLocation 16; `IShellLinkDataList.GetFlags` 6). Read the path with `SLGP_RAWPATH` so `%VARS%` stay portable and expand only when launching.
+- `Win32ShortcutResolver` calls `IShellLinkW` by vtable slot (GetPath 3, GetIDList 4, GetDescription 6, GetWorkingDirectory 8, GetArguments 10, GetIconLocation 16; `IShellLinkDataList.GetFlags` 6). Read the path with `SLGP_RAWPATH` so `%VARS%` stay portable; `ShellLauncher.Launch` expands them in the path, arguments and working folder.
 
 - Packaged (MSIX/Store) apps have no file path: they are `DockItemKind.App` with `shell:AppsFolder\<AUMID>`. A shortcut to
   one yields the *bare* AUMID as its parsing name, which does not parse back, so it must get the prefix (`AppNames.Repair`

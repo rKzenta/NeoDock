@@ -5,6 +5,10 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Environment variables in an item's arguments are now expanded at launch. Items imported from shortcuts such as
+  *Group Policy Management* failed to open because `%SystemRoot%` reached the program literally.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added
