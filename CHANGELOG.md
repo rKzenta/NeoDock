@@ -5,6 +5,8 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-24
+
 ### Added
 - Packaged (Microsoft Store / MSIX) apps as a new item type, *App*, with arguments and, for packaged desktop apps,
   *Run as administrator*.
@@ -75,7 +77,9 @@ All notable changes to NeoDock are documented here. The format follows
 - Per-user MSI installer (no administrator rights), optional start with Windows, single running instance.
 - NativeAOT build; GitHub Actions workflow that publishes the MSI for every `v*` tag.
 
-[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.1.3...HEAD
+[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/rKzenta/NeoDock/compare/v1.1.4...v1.2.0
+[1.1.4]: https://github.com/rKzenta/NeoDock/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/rKzenta/NeoDock/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/rKzenta/NeoDock/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/rKzenta/NeoDock/compare/v1.1.0...v1.1.1
