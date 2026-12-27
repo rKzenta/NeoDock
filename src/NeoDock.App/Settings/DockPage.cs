@@ -35,9 +35,8 @@ internal static class DockPage
         // Name, items and the locator
         var name = SettingsControls.Text(dock.Name, v =>
         {
-            dock.Name = v;
+            manager.RenameDock(dock, v);
             w.RefreshHeader();
-            manager.DockChanged(dock);
         }, 260);
 
         var strip = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 4 };

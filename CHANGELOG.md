@@ -5,6 +5,10 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The tray menu now shows a dock's new name right after it is renamed. It kept the old name until the menu was rebuilt
+  for another reason or NeoDock was restarted.
+
 ## [1.2.1] - 2026-12-24
 
 ### Fixed

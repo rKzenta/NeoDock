@@ -43,7 +43,7 @@ public sealed class DockManager
     public UpdateManager Updates { get; }
     public IReadOnlyList<DockWindow> Windows => _windows;
 
-    /// <summary>Raised after a dock was added or removed (the tray menu lists them).</summary>
+    /// <summary>Raised after a dock was added, removed, moved or renamed (the tray menu lists them).</summary>
     public event Action? DocksChanged;
 
     public void Save() => _store.Save(Config);
@@ -125,6 +125,14 @@ public sealed class DockManager
 
         Config.Docks.Remove(dock);
         Save();
+        DocksChanged?.Invoke();
+    }
+
+    /// <summary>Renames <paramref name="dock"/>, applies and persists it; the tray menu shows the name too.</summary>
+    public void RenameDock(DockConfig dock, string name)
+    {
+        dock.Name = name;
+        DockChanged(dock);
         DocksChanged?.Invoke();
     }
 

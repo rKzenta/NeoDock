@@ -82,6 +82,9 @@ asked again: hotkeys (dropped), tabs, skins/backgrounds/reflections, internal co
   "Remove" opens `SettingsControls.ConfirmFlyout` posted to the dispatcher, because a flyout shown while the menu closes is dismissed with it.
 - Icon shifts (live reorder and the drop gap) are `ItemView.Shift/ShiftTarget`, eased in `StepMagnification`; `AlongRoom` reserves half a slot of transparent window padding for them.
 - The locator arrow (`DockMarker`) is a separate click-through overlay window (`NativeWindow.MakeOverlayWindow`), so the dock's size and reservation stay untouched. `SettingsWindow.Render` marks the dock of the top page (`Page.Dock`); a marked below-windows dock is kept raised.
+- The tray menu holds copies of its texts, and Avalonia on Windows never raises `NativeMenu.NeedsUpdate`/`Opening` for it, so it
+  cannot be filled on open. Whatever changes data shown there must raise an event `App.SetUpTrayIcon` listens to; rename docks
+  through `DockManager.RenameDock` (raises `DocksChanged`).
 - `python` is only the Store stub on this machine; do scripted edits with the Edit tool or sed.
 - Item kinds: `DockItemKind.Program` is 0 on purpose (items saved before kinds existed deserialize as Program and still launch through a `.lnk`/`.url` path). Shortcuts are turned into standalone items only on drop/add (`DockManager.CreateItem`) or by the manual Convert buttons, never silently on load.
 - Icon path form `file,index` is the ordinal passed to `PrivateExtractIconsW` (negative = resource ID); `IIconProvider.CountIcons` uses the same call with no buffer. `IconPickerPage` fills its grid in `Dispatcher` background batches because shell32/imageres hold hundreds of icons.
