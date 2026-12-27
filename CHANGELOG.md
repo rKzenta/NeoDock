@@ -5,6 +5,8 @@ All notable changes to NeoDock are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-27
+
 ### Fixed
 - The tray menu now shows a dock's new name right after it is renamed. It kept the old name until the menu was rebuilt
   for another reason or NeoDock was restarted.
@@ -87,7 +89,8 @@ All notable changes to NeoDock are documented here. The format follows
 - Per-user MSI installer (no administrator rights), optional start with Windows, single running instance.
 - NativeAOT build; GitHub Actions workflow that publishes the MSI for every `v*` tag.
 
-[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/rKzenta/NeoDock/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/rKzenta/NeoDock/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/rKzenta/NeoDock/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/rKzenta/NeoDock/compare/v1.1.4...v1.2.0
 [1.1.4]: https://github.com/rKzenta/NeoDock/compare/v1.1.3...v1.1.4
